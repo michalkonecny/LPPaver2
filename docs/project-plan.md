@@ -76,7 +76,7 @@ Recently finished, from November 2026 (see [CHANGELOG.md](../CHANGELOG.md#2026-1
 The backlog of the GitHub project. *The order is not yet decided (see [F2](follow-up-register.md#needs-decision)).*
 
 - Benchmark problems, and a way to run them and report the results ([#4](https://github.com/michalkonecny/LPPaver2/issues/4)).
-- A paper or technical report on LPPaver2 ([#5](https://github.com/michalkonecny/LPPaver2/issues/5)); its open questions are in [F3](follow-up-register.md#needs-decision).
+- A paper or technical report on LPPaver2 ([#5](https://github.com/michalkonecny/LPPaver2/issues/5)), written in the private repo [michalkonecny/lppaver-paper](https://github.com/michalkonecny/lppaver-paper); its open questions are in [F3](follow-up-register.md#needs-decision).
 - Managing solver runs in the frontend: listing, selecting and removing past runs, and showing their memory use ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)).
 - Easy installation and deployment: a Docker image and user documentation ([#7](https://github.com/michalkonecny/LPPaver2/issues/7)).
 - A problem and formula editor in the frontend ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)).

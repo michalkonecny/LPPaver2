@@ -15,7 +15,7 @@ Questions for Michal or Junaid. Agents add these instead of deciding themselves 
   *Who:* Michal, then Junaid. *Trigger:* before merging the `agentic-notes-flow` branch.
 - [ ] **F2** Decide the order of the upcoming work, for example with the *Priority* field of the [GitHub project](https://github.com/users/michalkonecny/projects/3), and check *Current work*.
   *Who:* Michal and Junaid. *Trigger:* F1. → [project-plan.md](project-plan.md#upcoming-work)
-- [ ] **F3** The paper ([#5](https://github.com/michalkonecny/LPPaver2/issues/5)): target venue and timeline, the benchmark problems, and which solver configurations and other solvers to compare.
+- [ ] **F3** The paper ([#5](https://github.com/michalkonecny/LPPaver2/issues/5), repo [michalkonecny/lppaver-paper](https://github.com/michalkonecny/lppaver-paper)): target venue and timeline, the benchmark problems, and which solver configurations and other solvers to compare.
   *Who:* Michal and Junaid. *Trigger:* before F8 goes beyond the example problems.
 - [ ] **F4** Does Junaid use an agent tool other than Claude Code? [AGENTS.md](../AGENTS.md) is written to be tool-neutral, with `CLAUDE.md` only importing it; check that Junaid's tool reads it.
   *Who:* Junaid. *Trigger:* Junaid's first session after the merge.
