@@ -1,0 +1,24 @@
+# LPPaver2 Notes
+
+Index of the project notes. How they are organised and when to update them is described in [notes-workflow.md](notes-workflow.md).
+
+## Direction
+
+- [background.md](background.md): history and motivation.
+- [project-plan.md](project-plan.md): vision, architecture, current and upcoming work.
+- [decisions.md](decisions.md): decisions made by Michal and Junaid.
+- [ideas.md](ideas.md): research ideas not yet planned.
+
+## Record
+
+- [CHANGELOG.md](../CHANGELOG.md): notable changes under dated headings, until there are releases.
+- [follow-up-register.md](follow-up-register.md): open questions and follow-up items.
+- GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3): the units of work (issues) and their status.
+
+## Topic Notes
+
+None yet. Planned: pruning, server protocol, benchmarks, dependencies (see [follow-up-register.md](follow-up-register.md#ready-for-an-agent)).
+
+## Working Memory
+
+- [working-memory-agents/](../working-memory-agents/): dated session notes, mainly for agents.
