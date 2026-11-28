@@ -52,6 +52,8 @@ export type RunSolverRequest = {
   useSimplexAD: boolean;
   giveUpAccuracy: number;
   numberOfThreads: number;
+  /** whether to send the steps; if not, the solver runs faster and only stats are sent */
+  sendSteps: boolean;
 };
 
 export type SolverRunStatusUpdate = {
@@ -61,6 +63,16 @@ export type SolverRunStatusUpdate = {
   timing: RunTiming;
   newSteps: Step[];
   newBoxes: Record<BoxHash, Box>;
+  /** how much of the problem's box has been decided so far, sent only when steps are not sent */
+  stats: PavingStats | null;
+};
+
+/** percentages of the volume of the problem's box */
+export type PavingStats = {
+  percentInner: number;
+  percentOuter: number;
+  percentGivenUp: number;
+  percentTodo: number;
 };
 
 export type RunTiming = {
