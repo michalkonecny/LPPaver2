@@ -20,7 +20,7 @@ Questions for Michal or Junaid. Agents add these instead of deciding themselves 
 - [ ] **F4** Does Junaid use an agent tool other than Claude Code? [AGENTS.md](../AGENTS.md) is written to be tool-neutral, with `CLAUDE.md` only importing it; check that Junaid's tool reads it.
   *Who:* Junaid. *Trigger:* Junaid's first session after the merge.
 - [ ] **F5** Redis and webdis are in the dev shell in [flake.nix](../flake.nix), but nothing in the repo uses them any more. Remove them?
-  *Who:* Michal. *Trigger:* next change to `flake.nix`.
+  *Who:* Junaid. *Trigger:* next change to `flake.nix`.
 - [ ] **F6** [stack.yaml](../stack.yaml) pins branch-and-prune with an SSH URL (`git@github.com:...`), while the other git dependencies use `github:` (HTTPS). A machine without a GitHub SSH key, such as a cloud agent, cannot build. Switch to `github:`, unless the repo needs to stay private?
   *Who:* Michal. *Trigger:* first build on a machine without SSH keys.
 - [ ] **F7** Should [CHANGELOG.md](../CHANGELOG.md#before-2026-10-04) be backfilled from the git history before 2026-10-04 (since 2025-07-12), or left as it is?

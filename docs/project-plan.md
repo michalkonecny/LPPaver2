@@ -17,9 +17,9 @@ The two goals are:
 
 ## Architecture
 
-*Draft by an agent from the code on 2026-11-28; to be checked by Michal and Junaid.*
+*Draft by an agent from the code on 2026-11-28; to be checked by Junaid.*
 
-LPPaver2 has three parts: the solver library ([src/LPPaver2/](../src/LPPaver2/)), a websocket server that runs it ([server/](../server/)), and a Vue frontend for exploring runs ([lppaver2-frontend/](../lppaver2-frontend/)).
+LPPaver2 has three parts: the solver library ([src/LPPaver2/](../src/LPPaver2/)), a websocket server that runs it ([server/](../server/)), and a Vue frontend for starting and exploring runs ([lppaver2-frontend/](../lppaver2-frontend/)).
 
 ### Solver Library
 
