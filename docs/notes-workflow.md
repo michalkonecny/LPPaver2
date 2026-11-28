@@ -8,7 +8,7 @@ The notes here cover this repo as well as some aspects of dependency repos that 
 
 ### Project Plan
 
-File: `docs/project-plan.md`
+Files: `docs/project-plan.md`, `docs/done.md`
 
 Use for durable roadmap context: phases, layer boundaries, major sequencing decisions, and known temporary compromises that affect how the project is developed.
 
@@ -22,13 +22,12 @@ Update when:
 
 File path patterns:
 
-- `docs/???.md`
-- `??/README.md`
+- `docs/{topic}.md`
 
 Use for durable decisions and repeatable workflows inside one layer.
 These should not be noisy session diaries; they should remain useful as reference documents.
 
-Update when:
+Create/update when:
 
 - a deferred/open decision is introduced, closed, or moves category/status;
 - a mapping, import rule, review workflow, or data-shape decision changes;
