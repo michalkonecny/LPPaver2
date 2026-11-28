@@ -20,6 +20,12 @@
 
   const currentRunTiming = computed(() => currentRunInfo.value?.timing ?? null);
 
+  // Without steps, the prover sends the stats, otherwise they are computed from the steps.
+  const currentRunSendsSteps = computed(() => currentRunInfo.value?.sendSteps ?? true);
+  const shownStats = computed(() =>
+    currentRunSendsSteps.value ? stepsStats.value : (currentRunInfo.value?.stats ?? undefined),
+  );
+
   function formatSeconds(seconds: number): string {
     return `${seconds.toFixed(2)} s`;
   }
@@ -59,6 +65,8 @@
 
   const giveUpAccuracy = ref<number>(0.01);
   const numberOfThreads = ref<number>(1);
+  // without steps, the solver runs faster and only the status and stats are shown
+  const showSteps = ref<boolean>(true);
 
   type ParamValue = {
     spec: DeepReadonly<ParamSpec>;
@@ -89,6 +97,7 @@
       },
       giveUpAccuracy.value,
       numberOfThreads.value,
+      showSteps.value,
     );
   }
 
@@ -185,6 +194,15 @@
       max="64"
       step="1"
     />
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="showSteps" v-model="showSteps" />
+      <label
+        class="form-check-label"
+        for="showSteps"
+        title="Without steps, the solver runs faster and only the run status and percentages are shown"
+        >Show steps</label
+      >
+    </div>
     <!-- run button -->
     <button :disabled="!canStartRun" class="btn btn-primary" @click="run">Run</button>
   </div>
@@ -203,19 +221,19 @@
         {{ formatSeconds(currentRunTiming.cpuSeconds) }})
       </span>
     </div>
-    <div v-if="stepsStats" class="d-flex align-items-baseline gap-2">
-      <span class="p-1">{{ numberOfSteps }} step(s)</span>
+    <div v-if="shownStats" class="d-flex align-items-baseline gap-2">
+      <span v-if="currentRunSendsSteps" class="p-1">{{ numberOfSteps }} step(s)</span>
       <span class="p-1" :style="{ backgroundColor: getTruthColour('CertainTrue') }"
-        >Inner: {{ stepsStats.percentInner.toFixed(2) }}%
+        >Inner: {{ shownStats.percentInner.toFixed(2) }}%
       </span>
       <span class="p-1" :style="{ backgroundColor: getTruthColour('CertainFalse') }"
-        >Outer: {{ stepsStats.percentOuter.toFixed(2) }}%
+        >Outer: {{ shownStats.percentOuter.toFixed(2) }}%
       </span>
       <span class="p-1" :style="{ backgroundColor: getTruthColour('TrueOrFalse') }"
-        >GivenUp: {{ stepsStats.percentGivenUp.toFixed(2) }}%
+        >GivenUp: {{ shownStats.percentGivenUp.toFixed(2) }}%
       </span>
       <span class="p-1" :style="{ backgroundColor: getStepColour(null) }"
-        >Todo: {{ stepsStats.percentTodo.toFixed(2) }}%
+        >Todo: {{ shownStats.percentTodo.toFixed(2) }}%
       </span>
     </div>
   </div>

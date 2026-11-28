@@ -13,11 +13,13 @@ where
 import AERN2.MP qualified as MP
 import AERN2.MP.Affine (MPAffine (..), MPAffineConfig (..))
 import BranchAndPrune.BranchAndPrune qualified as BP
-import Control.Exception (evaluate, finally)
-import Control.Monad (forM_, unless)
+import Control.Concurrent (forkIOWithUnmask, killThread, threadDelay)
+import Control.Exception (bracket, evaluate, finally)
+import Control.Monad (forM, forM_, when)
 import Control.Monad.IO.Unlift (MonadIO (liftIO))
 import Control.Monad.Logger (runStdoutLoggingT)
 import Data.Aeson qualified as A
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe)
 import GHC.Clock (getMonotonicTime)
@@ -27,10 +29,10 @@ import LPPaver2.BranchAndPrune (LPPBPParams (..), LPPPruningMethod (..), LPPStep
 import LPPaver2.ExampleProblems (LPPProblemWithParamSpec (..), exampleProblems, substituteParams)
 import LPPaver2.Export ()
 import LPPaver2.RealConstraints (EvalArithmetic (..), EvaluatedForm)
-import LPPaver2.RealConstraints.Boxes (BoxStore)
+import LPPaver2.RealConstraints.Boxes (BoxStore, boxAreaD, boxesAreaD)
 import MixedTypesNumPrelude (convert, convertExactly)
 import RequestHandler (HandlerContinuation (..), IsRequestResponse (..), ModifyState, RequestHandlerInfo (..), aesonOptions)
-import ServerState (LPPStepNoEvalInfo, RunID (..), RunTiming (..))
+import ServerState (LPPStepNoEvalInfo, PavingStats (..), RunID (..), RunTiming (..))
 import ServerState qualified
 import System.CPUTime (getCPUTime)
 import System.IO.Unsafe (unsafePerformIO)
@@ -63,7 +65,11 @@ data RunSolverRequest = RunSolverRequest
     useSimplexAA :: Bool,
     useSimplexAD :: Bool,
     giveUpAccuracy :: Double,
-    numberOfThreads :: Int
+    numberOfThreads :: Int,
+    -- | Whether to record the steps and send them to the client.
+    -- If not, the solver only keeps track of how much of the problem's box it has decided
+    -- and the client gets only that, as stats.
+    sendSteps :: Bool
   }
   deriving (Generic, Show)
 
@@ -77,7 +83,10 @@ data SolverRunStatusUpdate = SolverRunStatusUpdate
     timing :: RunTiming,
     -- | The steps come without evaluation info, clients get it on demand using GetEvalInfoRequest.
     newSteps :: [LPPStepNoEvalInfo],
-    newBoxes :: BoxStore
+    newBoxes :: BoxStore,
+    -- | How much of the problem's box has been decided so far.
+    -- Sent only when steps are not sent, since otherwise clients compute it from the steps.
+    stats :: Maybe PavingStats
   }
   deriving (Generic)
 
@@ -85,11 +94,17 @@ instance IsRequestResponse RunSolverRequest where
   type ResponseType RunSolverRequest = SolverRunStatusUpdate
   handleRequest RequestHandlerInfo {request, modifyState, respond, addStateChangeHandler, isConnectionClosed} = do
     stateAtStart <- modifyState $ \state -> let newState = ServerState.startRun runId state in (newState, newState)
+    -- Without steps, the solver only adds up the volumes it decides.
+    maybeVolumesRef <- case request.sendSteps of
+      True -> pure Nothing
+      False -> Just <$> newIORef mempty
+    let readStats = forM maybeVolumesRef $ \volumesRef -> toPavingStats rootVolume <$> readIORef volumesRef
     -- start measuring the run's wall clock and CPU time
     getTimingSoFar <- startTiming
     -- report solver has started
     timingAtStart <- getTimingSoFar
-    respond $ SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingAtStart, newSteps = [], newBoxes = Map.empty}
+    statsAtStart <- readStats
+    respond $ SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingAtStart, newSteps = [], newBoxes = Map.empty, stats = statsAtStart}
     -- the publisher thread will report progress, coalescing steps reported in quick succession
     addStateChangeHandler stateAtStart (progressHandler getTimingSoFar)
 
@@ -98,8 +113,14 @@ instance IsRequestResponse RunSolverRequest where
     -- the run's duration is taken here, when the solver stops, not when the publisher gets round to reporting it
     let finishRun = do
           finalTiming <- getTimingSoFar
-          modifyState $ \state -> (ServerState.finishRun runId finalTiming state, ())
-    flip finally finishRun $ do
+          finalStats <- readStats
+          modifyState $ \state -> (ServerState.setRunStats runId finalStats (ServerState.finishRun runId finalTiming state), ())
+        (stepsController, withStatsPublisher) = case maybeVolumesRef of
+          -- accummulates steps and boxes in the server state
+          Nothing -> (lppStepsController runId modifyState, id)
+          -- the solver threads only update the volumes, a separate thread copies them to the server state now and then
+          Just volumesRef -> (lppVolumesController volumesRef, whileRunning (publishStats readStats Nothing))
+    flip finally finishRun $ withStatsPublisher $ do
       result <- runStdoutLoggingT $ do
         lppBranchAndPrune
           ( LPPPruningMethod
@@ -110,25 +131,46 @@ instance IsRequestResponse RunSolverRequest where
                 giveUpAccuracy = convert request.giveUpAccuracy
               }
           )
-          (lppStepsController runId modifyState) -- accummulates steps and boxes in the server state
-          (mkParams request) {shouldAbort = abortWhen isConnectionClosed "client disconnected"}
+          stepsController
+          params
       forM_ result.aborted $ \reason ->
         putStrLn $ "Solver run " ++ show runId ++ " aborted: " ++ reason
     where
       runId = request.runId
+      params = (mkParams request) {shouldAbort = abortWhen isConnectionClosed "client disconnected"}
+      rootVolume = boxAreaD params.problem.scope
+      publishStats readStats lastStats = do
+        threadDelay statsPublishIntervalMicroseconds
+        stats <- readStats
+        when (stats /= lastStats) $
+          modifyState $ \state -> (ServerState.setRunStats runId stats state, ())
+        publishStats readStats stats
       progressHandler getTimingSoFar oldState newState = do
         let newSteps = ServerState.getNewRunSteps runId oldState newState
             newBoxes = Map.unions (map getStepBoxes newSteps)
+            stats = ServerState.getRunStats runId newState
+            statsChanged = stats /= ServerState.getRunStats runId oldState
         timingSoFar <- getTimingSoFar
-        unless (null newSteps) $
+        when (not (null newSteps) || statsChanged) $
           respond $
-            SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingSoFar, newSteps, newBoxes}
+            SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingSoFar, newSteps, newBoxes, stats}
         case ServerState.isRunFinished runId newState of
           True -> do
             let finalTiming = fromMaybe timingSoFar (ServerState.getRunFinalTiming runId newState)
-            respond $ SolverRunStatusUpdate {runId, status = SolverFinished, timing = finalTiming, newSteps = [], newBoxes = Map.empty}
+            respond $ SolverRunStatusUpdate {runId, status = SolverFinished, timing = finalTiming, newSteps = [], newBoxes = Map.empty, stats}
             pure RemoveHandler
           False -> pure KeepHandler
+
+-- | How often the stats of a run without steps are copied to the server state, ie offered to the publisher.
+statsPublishIntervalMicroseconds :: Int
+statsPublishIntervalMicroseconds = 200000
+
+-- | Run the given action in a separate thread while the body runs, stopping it when the body finishes.
+-- After this returns, the action no longer runs.
+whileRunning :: IO () -> IO a -> IO a
+whileRunning action body =
+  -- bracket masks async exceptions while forking, which the new thread would inherit, so unmask them for it
+  bracket (forkIOWithUnmask (\unmask -> unmask action)) killThread (const body)
 
 -- | Start a stopwatch, returning an action that reads the wall clock and CPU time elapsed since.
 -- The CPU time is that of the whole process, ie summed over all threads.
@@ -156,6 +198,59 @@ lppStepsController runId modifyState =
       -- ie while holding the lock, which would serialise the solver threads.
       stepBoxes <- evaluate (getStepBoxes step)
       modifyState $ \state -> (ServerState.addNewSteps runId [step] stepBoxes state, ())
+
+-- | The volumes of the parts of the problem's box that the solver has decided so far,
+-- up to the constant factor of 'boxAreaD'.
+data DecidedVolumes = DecidedVolumes
+  { volumeInner :: !Double,
+    volumeOuter :: !Double,
+    volumeGivenUp :: !Double
+  }
+
+instance Semigroup DecidedVolumes where
+  v1 <> v2 =
+    DecidedVolumes
+      { volumeInner = v1.volumeInner + v2.volumeInner,
+        volumeOuter = v1.volumeOuter + v2.volumeOuter,
+        volumeGivenUp = v1.volumeGivenUp + v2.volumeGivenUp
+      }
+
+instance Monoid DecidedVolumes where
+  mempty = DecidedVolumes {volumeInner = 0, volumeOuter = 0, volumeGivenUp = 0}
+
+-- | The volumes a step decides, counted the same way as the clients count them from the steps.
+getStepDecidedVolumes :: LPPStep info -> DecidedVolumes
+getStepDecidedVolumes step = case step of
+  BP.ProgressStep {progressPaving} ->
+    mempty {volumeInner = boxesAreaD progressPaving.inner, volumeOuter = boxesAreaD progressPaving.outer}
+  BP.GiveUpOnProblemStep {problem} ->
+    mempty {volumeGivenUp = boxAreaD problem.scope}
+  _ -> mempty
+
+toPavingStats :: Double -> DecidedVolumes -> PavingStats
+toPavingStats rootVolume DecidedVolumes {volumeInner, volumeOuter, volumeGivenUp} =
+  PavingStats
+    { percentInner = percent volumeInner,
+      percentOuter = percent volumeOuter,
+      percentGivenUp = percent volumeGivenUp,
+      percentTodo = percent (rootVolume - (volumeInner + volumeOuter + volumeGivenUp))
+    }
+  where
+    -- avoid NaN, which JSON cannot represent, for a box without volume
+    percent volume = case rootVolume > 0 of
+      True -> 100 * volume / rootVolume
+      False -> 0
+
+-- | A steps controller for runs without steps: it does not record the steps, only adds up the volumes they decide.
+-- This is a single atomic update that never waits for the server state lock.
+lppVolumesController :: (MonadIO m) => IORef DecidedVolumes -> BP.StepsController m (LPPStep EvaluatedForm)
+lppVolumesController volumesRef =
+  BP.StepsController {reportStep}
+  where
+    reportStep step = liftIO $ do
+      -- Compute the volumes here, outside the atomic update, so that it is not retried on contention.
+      stepVolumes <- evaluate (getStepDecidedVolumes step)
+      atomicModifyIORef' volumesRef $ \volumes -> (volumes <> stepVolumes, ())
 
 -- | Turn an IO condition into a B&P shouldAbort function.
 -- The B&P engine requires a pure function, so we read the condition with unsafePerformIO.

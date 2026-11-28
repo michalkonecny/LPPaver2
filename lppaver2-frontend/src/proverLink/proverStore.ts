@@ -12,6 +12,7 @@ import {
   type Arithmetic,
   type RunStatus,
   type RunTiming,
+  type PavingStats,
   type ProverResponse,
   type ProverRequest,
   type RunSolverRequest,
@@ -26,7 +27,11 @@ export type RunInfo = {
   status: RunStatus;
   /** how long the run has taken so far, or in total once finished; null until the prover reports it */
   timing: RunTiming | null;
+  /** whether the prover sends the steps of this run */
+  sendSteps: boolean;
   steps: Step[];
+  /** how much of the problem's box has been decided, sent by the prover only when it does not send steps */
+  stats: PavingStats | null;
   /** evaluation info of progress steps by their problem, only for the steps for which it has been requested */
   evalInfos: Record<ProblemHash, EvalInfo>;
 };
@@ -89,6 +94,7 @@ export const useProverStore = defineStore('prover', () => {
     pruning: Pick<RunSolverRequest, 'useLinearPrune' | 'useSimplexAA' | 'useSimplexAD'>,
     giveUpAccuracy: number,
     numberOfThreads: number = 1,
+    sendSteps: boolean = true,
   ) {
     const ws = await getProverWS();
     const runId = generateRunId();
@@ -102,6 +108,7 @@ export const useProverStore = defineStore('prover', () => {
         ...pruning,
         giveUpAccuracy,
         numberOfThreads,
+        sendSteps,
       },
     };
 
@@ -113,7 +120,9 @@ export const useProverStore = defineStore('prover', () => {
       paramValues,
       status: 'RequestSent',
       timing: null,
+      sendSteps,
       steps: [], // TODO: try this out
+      stats: null,
       evalInfos: {},
     });
 
@@ -182,10 +191,13 @@ export const useProverStore = defineStore('prover', () => {
           break;
         }
         case 'ResponseSolverRunStatusUpdate': {
-          const { runId, status, timing, newSteps, newBoxes } = message.contents;
+          const { runId, status, timing, newSteps, newBoxes, stats } = message.contents;
           if (runs.value[runId]) {
             runs.value[runId].status = status;
             runs.value[runId].timing = timing;
+            if (stats) {
+              runs.value[runId].stats = stats;
+            }
             // absorb new steps and boxes
             if (!_.isEmpty(newSteps)) {
               runs.value[runId].steps = [...runs.value[runId].steps, ...newSteps];

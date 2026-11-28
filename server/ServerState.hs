@@ -2,6 +2,7 @@ module ServerState
   ( RunID (..),
     RunInfo (..),
     RunTiming (..),
+    PavingStats (..),
     LPPStepNoEvalInfo,
     ProblemKey,
     ServerState (..),
@@ -15,6 +16,8 @@ module ServerState
     lookupEvalInfo,
     isRunFinished,
     getRunFinalTiming,
+    setRunStats,
+    getRunStats,
   )
 where
 
@@ -63,7 +66,10 @@ data RunInfo = RunInfo
     evalInfos :: !(Map.Map ProblemKey EvaluatedForm),
     finished :: !Bool,
     -- | How long the run took, set when the run finishes.
-    finalTiming :: !(Maybe RunTiming)
+    finalTiming :: !(Maybe RunTiming),
+    -- | How much of the problem's box has been decided so far.
+    -- Set only for runs that do not record steps, since otherwise clients compute it from the steps.
+    stats :: !(Maybe PavingStats)
   }
 
 -- | How long a solver run has taken.
@@ -77,6 +83,18 @@ data RunTiming = RunTiming
   deriving (Generic)
 
 instance A.ToJSON RunTiming where
+  toEncoding = A.genericToEncoding A.defaultOptions
+
+-- | The percentages of the volume of a run's problem box that have been decided so far.
+data PavingStats = PavingStats
+  { percentInner :: !Double,
+    percentOuter :: !Double,
+    percentGivenUp :: !Double,
+    percentTodo :: !Double
+  }
+  deriving (Eq, Generic)
+
+instance A.ToJSON PavingStats where
   toEncoding = A.genericToEncoding A.defaultOptions
 
 new :: ServerState
@@ -123,7 +141,7 @@ addNewSteps runId newSteps newBoxes state =
 
 emptyRunInfo :: RunID -> RunInfo
 emptyRunInfo runId =
-  RunInfo {runID = runId, steps = Seq.empty, evalInfos = Map.empty, finished = False, finalTiming = Nothing}
+  RunInfo {runID = runId, steps = Seq.empty, evalInfos = Map.empty, finished = False, finalTiming = Nothing, stats = Nothing}
 
 dropEvalInfo :: LPPStep EvaluatedForm -> LPPStepNoEvalInfo
 dropEvalInfo step = case step of
@@ -167,3 +185,11 @@ isRunFinished runId state = maybe False (.finished) (Map.lookup runId state.runs
 -- | How long the run took, available once the run has finished.
 getRunFinalTiming :: RunID -> ServerState -> Maybe RunTiming
 getRunFinalTiming runId state = Map.lookup runId state.runs >>= (.finalTiming)
+
+setRunStats :: RunID -> Maybe PavingStats -> ServerState -> ServerState
+setRunStats runId stats state =
+  state {runs = Map.adjust (\runInfo -> runInfo {stats}) runId state.runs}
+
+-- | How much of the run's problem box has been decided so far, available only for runs that do not record steps.
+getRunStats :: RunID -> ServerState -> Maybe PavingStats
+getRunStats runId state = Map.lookup runId state.runs >>= (.stats)

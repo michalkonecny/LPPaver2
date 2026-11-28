@@ -6,14 +6,8 @@ import { type ExprHash } from '../formulas/exprs';
 import { type FormOrExprHash } from '../formulas/forms';
 import { getStepProblem, type Step } from './steps';
 import { useProverStore } from '@/proverLink/proverStore';
+import type { PavingStats } from '@/proverLink/proverMessage';
 import { getBoxVolume } from '@/boxes/boxes';
-
-export type ProverStateStats = {
-  percentInner: number;
-  percentOuter: number;
-  percentGivenUp: number;
-  percentTodo: number;
-};
 
 export const useStepsStore = defineStore('steps', () => {
   const proverStore = useProverStore();
@@ -37,7 +31,7 @@ export const useStepsStore = defineStore('steps', () => {
     () => focusedEvalInfo.value?.exprValues,
   );
 
-  const stepsStats = computed<ProverStateStats | undefined>(() => {
+  const stepsStats = computed<PavingStats | undefined>(() => {
     if (!rootProblem.value) return undefined;
 
     // compute the total volume of the root problem's box
