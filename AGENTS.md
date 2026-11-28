@@ -41,7 +41,7 @@ Agents must propose and wait for Michal or Junaid before:
 - changing a dependency pin, or changing the dependency repos simplex-method, branch-and-prune or aern2;
 - deleting tests or weakening their assertions;
 - anything about the paper: claims, benchmark selection, reported numbers;
-- changing the project plan or a recorded decision;
+- changing the direction in the project plan, or a recorded decision (keeping the plan's lists of issues in sync with the GitHub project is fine);
 - raising a PR for a dependency repository.
 
 When asking, give the options with their trade-offs and a recommendation.

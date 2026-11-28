@@ -31,6 +31,7 @@ All relative links and heading anchors in the notes were checked by a script aga
 
 ## Open Threads
 
-- Everything is uncommitted, for Michal to review.
-- The review items are [F1 and F2](../docs/follow-up-register.md#needs-decision). Problems noticed along the way are F5, F6 and F12.
+- Committed as `a72b9b4` and opened as draft pull request [#12](https://github.com/michalkonecny/LPPaver2/pull/12), which closes #11 when merged. Issue #11 moves to *In review* when the pull request is marked ready.
+- PR #12 also contains Michal's "Show steps" commit `5a53f6d`, because it is on Michal's local `main` but not yet on `origin/main`.
+- Waiting for Junaid's review ([F1](../docs/follow-up-register.md#needs-decision)), and for Junaid's answers to F4 and F15. Problems noticed along the way are F5, F6, F12 and F14.
 - The next steps after the review are the topic notes F8 to F11.

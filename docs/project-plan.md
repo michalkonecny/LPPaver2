@@ -60,9 +60,9 @@ Pinned in [stack.yaml](../stack.yaml):
 | aern2 (`aern2-affarith`) | affine arithmetic | Michal | `michalkonecny/aern2` at `c507b29` |
 | aern2-mp, mixed-types-num | interval arithmetic, numeric Prelude | Michal | Hackage `0.2.16.1`, `0.6.2` |
 
-The units of work are issues in the GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3); this section gives the context and links to them (see [notes-workflow.md](notes-workflow.md#github-project)).
-
 ## Current Work
+
+Current and upcoming work are tracked as issues in the GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3); this section and the next give the context and link to them (see [notes-workflow.md](notes-workflow.md#github-project)).
 
 - Keeping project management and notes in the repo, with guidance for agents ([#11](https://github.com/michalkonecny/LPPaver2/issues/11)): [notes-workflow.md](notes-workflow.md), [AGENTS.md](../AGENTS.md).
 
