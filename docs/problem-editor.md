@@ -64,17 +64,23 @@ No new operators: no `^`, `exp` or `log`, since adding them would change what th
 
 ### Library
 
-A new module, `LPPaver2.RealConstraints.Parse`, using megaparsec:
+*Done in phase 1, see [Phases](#phases).*
 
-- `parseBox :: Text -> Either [ProblemError] (Box, [ParamSpec])`
-- `parseForm :: Text -> Either [ProblemError] Form`
-- `checkProblem`: errors for undeclared variables, duplicate declarations, an empty interval, a parameter default outside its range, or a box without variables to split; warnings for box variables the formula does not use.
+[LPPaver2.ProblemText.Parse](../src/LPPaver2/ProblemText/Parse.hs), using megaparsec:
 
-A `ProblemError` has a severity, a start and end position (line and column) and a message.
-megaparsec reports positions and collects several errors; the semantic checks report the position of the offending token.
+- `parseProblemText :: Text -> Text -> ProblemTextResult` reads the box text and the formula text and checks them together. The result has a list of `Diagnostic`s for each text and the problem, an `LPPProblemWithParamSpec`, which is present exactly when there are no errors; warnings are allowed.
+- A `Diagnostic` has a severity (error or warning), a `SourceRange` and a message. A range gives the start and end both as character offsets from 0 and as lines and columns from 1.
+- Errors: syntax errors (only the first one in each text), division by the number zero, a variable declared twice, an empty interval, a parameter's minimum above its maximum or its default outside its range, no variable to split, and each use of an undeclared variable.
+- Warnings: a declared variable or parameter that the formula does not use, and an interval of width zero.
+- `parseBoxText` and `parseFormText` read one text on its own.
+- `#` starts a comment, in both texts.
 
-A new exact printer, `printBox` and `printForm`, emits the same syntax: literals as integers or `p/q`, and only the parentheses that are needed.
-It is used to fill the editor from the examples, and later for saving problems and for SMT import ([#9](https://github.com/michalkonecny/LPPaver2/issues/9)).
+[LPPaver2.ProblemText.Print](../src/LPPaver2/ProblemText/Print.hs) prints boxes and formulas in the same syntax:
+
+- Numbers are printed exactly, as integers, finite decimals or fractions `p/q`. A decimal is preferred unless it is more than 3 characters longer than the fraction.
+- A top-level chain of `and`, `or` or `==>` is printed one operand per line.
+- Parsing the printed text gives the same hashes for every formula the parser can produce, and for every box whose bounds `mkBox` stores exactly, which includes all the example problems.
+  `mkBox` stores an interval as a centre and a radius, rounding outwards. For other bounds, such as `[0.0095, 1]`, the stored endpoints are slightly wider, print as long fractions, and widen again when read back. This only matters for printing a box that was not made from text.
 
 ### Server
 
@@ -82,7 +88,7 @@ There is no problem registry: a run identifies its problem by the hashes of its 
 
 - **New request `ValidateProblem`** `{validationId, boxText, formulaText}`. It parses and checks the texts. When there are no errors, it adds the box to the box store and the nodes to the expression and formula stores, all in one `modifyState`.
 - **Collision check.** When adding nodes, the server checks that a node already stored under the same hash is equal to the new one (`ExprF` and `FormF` have `Eq`). If it is not, validation fails with an error, instead of keeping the stored node.
-- **Response `ProblemValidated`** `{validationId, boxErrors, formulaErrors, result}`. `result` is null on failure, and otherwise holds the problem as hashes (`{scope, constraint}`), the parameter specifications, and the new box, expressions and formulas. Sending these with the response avoids waiting for the `KeepGettingFormulaNodes` push. The `validationId` lets the client ignore a stale response.
+- **Response `ProblemValidated`** `{validationId, boxDiagnostics, formulaDiagnostics, result}`, following `ProblemTextResult`. `result` is null on failure, and otherwise holds the problem as hashes (`{scope, constraint}`), the parameter specifications, and the new box, expressions and formulas. Sending these with the response avoids waiting for the `KeepGettingFormulaNodes` push. The `validationId` lets the client ignore a stale response.
 - **The box excludes parameters.** As now, the validated box holds only the variables to split. Parameter values are added to it for each run by `substituteParams`.
 - **`RunSolverRequest`** replaces `problemName` with `problem :: {scope, constraint}`, together with the existing `paramValues`. The server builds the run's `LPPProblem` by looking up the box and copying the nodes reachable from the formula's root out of the stores, so that the solver does not carry the whole stores (finding 9). Example problems are run the same way, so `mkParams` no longer needs `exampleProblems`.
 - **An unknown hash is reported, not fatal.** If the box or a node is missing, for example after the server was restarted, the server replies with an error status for the run instead of calling `error`. `SolverRunStatus` gains a failure case with a message.
@@ -111,7 +117,7 @@ There is no problem registry: a run identifies its problem by the hashes of its 
 
 ## Phases
 
-1. Library parser, printer and checks, with tests. Can be merged on its own.
+1. Library parser, printer and checks, with tests. Can be merged on its own. *Done on 2026-12-04, not yet committed.*
 1. Server: `ValidateProblem`, the collision check, the example texts, and the run request by hashes with its error status.
 1. Frontend: protocol types, store, modal and run bar.
 1. Notes: [CHANGELOG.md](../CHANGELOG.md), the server protocol (this overlaps with [F10](follow-up-register.md#ready-for-an-agent)), and a decision entry for the syntax.

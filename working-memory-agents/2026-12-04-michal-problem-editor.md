@@ -14,12 +14,24 @@ Check Michal's outline for the problem and formula editor ([#8](https://github.c
 - Read the problem flow: [ExampleProblems.hs](../src/LPPaver2/ExampleProblems.hs), [RunSolver.hs](../server/Requests/RunSolver.hs), [ServerState.hs](../server/ServerState.hs), [Params.vue](../lppaver2-frontend/src/Params.vue) and [proverStore.ts](../lppaver2-frontend/src/proverLink/proverStore.ts).
 - Wrote the draft plan [docs/problem-editor.md](../docs/problem-editor.md), with the findings, the proposed design, the phases and the open decisions P1–P6.
 
+### Phase 1: Reading and Printing Problems
+
+At Michal's request, after committing the plan (`c225b7d`):
+
+- [package.yaml](../package.yaml): added megaparsec (9.5.0 from the snapshot, with parser-combinators).
+- [src/LPPaver2/ProblemText/Parse.hs](../src/LPPaver2/ProblemText/Parse.hs): the parser and checks. It builds formulas with the same functions as the DSL (`expr1`, `expr2`, `formComp`, `form2`, `formIfThenElse` and the DSL's own `not`), checked in GHCi to give `x >= y` as `y ≤ x` and `not (x <= y)` as `y < x`.
+- [src/LPPaver2/ProblemText/Print.hs](../src/LPPaver2/ProblemText/Print.hs): the exact printer.
+- [test/LPPaver2/ProblemText/](../test/LPPaver2/ProblemText/): parser tests and round-trip tests, including QuickCheck properties for formulas, numbers and boxes.
+- Moved #8 to *In progress* in the GitHub project, and from *Upcoming* to *Current work* in [project-plan.md](../docs/project-plan.md).
+
 ## Verification
 
-None needed: only notes changed.
+- Plan: none needed, only notes changed.
+- Phase 1: `stack test` passes, 156 examples, 0 failures. The three round-trip properties also passed with 2000 cases each (`-m ProblemText.Print -a 2000`). Printing the example problems was checked by eye.
 
 ## Open Threads
 
 - Michal agreed to P1–P4 and P6 as recommended. For P5 he chose to identify a run's problem by its hashes rather than keep a problem registry on the server. These choices are recorded in [D4](../docs/decisions.md#d4), and the plan was updated: copy out only the reachable nodes for a run, check for hash collisions on validation, and report an unknown hash as a run error.
-- Phase 1 (parser, printer, tests) can start.
-- Move #8 to *In progress* in the GitHub project once implementation starts.
+- Phase 2 (server) is next.
+- The box text cannot express the outward rounding of `mkBox`: `x in [0, 0.1]` gives a box slightly wider than `[0, 0.1]`, as the DSL does. This is existing behaviour, but it means that printing a box made from non-dyadic bounds does not read back to the same hash (see [problem-editor.md](../docs/problem-editor.md#library)).
+- Syntax errors: megaparsec stops at the first one in each text. Error recovery, to report several, could come later if wanted.
