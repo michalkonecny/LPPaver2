@@ -1,0 +1,136 @@
+# Problem Editor
+
+Plan for issue [#8](https://github.com/michalkonecny/LPPaver2/issues/8): a frontend editor for problems (box and formula), replacing the example-problem dropdown.
+
+*Status: plan, 2026-12-04, from Michal's outline and an agent review. The design decisions are recorded in [D4](decisions.md#d4).*
+
+## Outline
+
+As proposed by Michal:
+
+- A *problem manager* modal replaces the example-problem dropdown in [Params.vue](../lppaver2-frontend/src/Params.vue).
+- The modal has a box editor and a formula editor, both free-text fields of a suitable size, and can be filled from one of the example problems.
+- Nothing is checked while typing. A *Validate* button sends the texts to the server, which parses and checks them; the result is shown with colour and a list of errors.
+- The server adds the new formula and expression nodes to its stores.
+
+## Findings from the Current Code
+
+These shape the plan:
+
+1. **A run names its problem.** `RunSolverRequest` carries `problemName`, and `mkParams` in [RunSolver.hs](../server/Requests/RunSolver.hs) looks it up in the static `exampleProblems` map, calling `error` if the name is unknown. The frontend, however, already identifies problems by their hashes (`Problem` in [problems.ts](../lppaver2-frontend/src/problems/problems.ts)).
+1. **There is no parser.** Example problems are written with the Haskell DSL in [ExampleProblems.hs](../src/LPPaver2/ExampleProblems.hs).
+1. **There is no exact printer.** `Show Expr` in [Expr.hs](../src/LPPaver2/RealConstraints/Expr.hs) prints literals as doubles, so `4498891/100000000000000` in `vcApproxSinLE` would not survive printing and parsing back. Filling the editor from an example needs a printer that is exact and whose output the parser reads back to the same hashes.
+1. **The DSL folds constants.** In `vcApproxSinLE`, `58 * (1 / 1000000000)` and `(-3819831) / 4194304` are Haskell `Rational`s, so each becomes a single `ExprLit`. For a parsed text to match, the parser needs a notation for exact rational literals (see [P3](#decisions-needed)).
+1. **The node push is asynchronous.** New nodes reach the frontend through the `KeepGettingFormulaNodes` subscription, sent by the publisher thread. A validation response could arrive before the nodes it refers to. The response should therefore carry its own boxes and nodes, as `ExampleProblemsResponse` already carries its boxes.
+1. **Parameters are box variables.** `eps` is a variable whose value is fixed per run by `addParamValuesToBox`, without being split. The editor needs a way to declare a parameter with its default and range (`ParamSpec`).
+1. **Only `<`, `≤`, `=` and `≠` exist.** `>` and `≥` are written by swapping the arguments, as the DSL already does. `not` on a comparison flips it (`formNegComp`); the parser should do the same, so that parsed examples match.
+1. **The stores only grow.** Every successful validation adds nodes that are never removed. This is fine for now and belongs with run management ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)).
+1. **The solver unions node maps on every step.** `getStepExprs` and `getStepForms` in [BranchAndPrune.hs](../src/LPPaver2/BranchAndPrune.hs) union each step's `nodesE` and `nodesF`. A run's formula must therefore hold only its own nodes, not the server's whole stores.
+1. **Equal hashes are assumed to mean equal nodes.** `addForms` in [ServerState.hs](../server/ServerState.hs) uses `Map.union`, so if a new node collided with a stored one, the stored one would silently win. With runs identified by hashes, such a collision would run a different problem from the one validated.
+
+## Proposed Design
+
+### Text Syntax
+
+Box editor: one variable per line, in split order; parameters are marked as such.
+
+```text
+x in [0, 2]
+y in [-1, 3/2]
+param eps = 0.1 in [0, 1]
+```
+
+Formula editor: infix syntax, with ASCII and Unicode forms of each operator, so that the editor accepts what the frontend displays.
+
+```text
+(x + eps <= y and y <= z) ==> x <= z
+```
+
+| Kind | Syntax, loosest binding first |
+|---|---|
+| Conditional | `if F then F else F` |
+| Implication | `==>`, `⇒` (right-associative) |
+| Disjunction | `or`, `∨` |
+| Conjunction | `and`, `∧` |
+| Negation | `not`, `¬` |
+| Comparison | `<`, `<=` `≤`, `=`, `!=` `≠`, `>`, `>=` `≥` (not chained) |
+| Additive | `+`, `-` (left-associative) |
+| Multiplicative | `*` `⋅`, `/` (left-associative) |
+| Unary | `-`, `sqrt(E)`, `sin(E)`, `cos(E)` |
+| Atoms | variables, numbers, `true`, `false`, parentheses |
+
+Numbers such as `0.1`, `1e-9` and `3/2` are read as exact rationals.
+No new operators: no `^`, `exp` or `log`, since adding them would change what the solver computes.
+
+### Library
+
+A new module, `LPPaver2.RealConstraints.Parse`, using megaparsec:
+
+- `parseBox :: Text -> Either [ProblemError] (Box, [ParamSpec])`
+- `parseForm :: Text -> Either [ProblemError] Form`
+- `checkProblem`: errors for undeclared variables, duplicate declarations, an empty interval, a parameter default outside its range, or a box without variables to split; warnings for box variables the formula does not use.
+
+A `ProblemError` has a severity, a start and end position (line and column) and a message.
+megaparsec reports positions and collects several errors; the semantic checks report the position of the offending token.
+
+A new exact printer, `printBox` and `printForm`, emits the same syntax: literals as integers or `p/q`, and only the parentheses that are needed.
+It is used to fill the editor from the examples, and later for saving problems and for SMT import ([#9](https://github.com/michalkonecny/LPPaver2/issues/9)).
+
+### Server
+
+There is no problem registry: a run identifies its problem by the hashes of its box and formula ([D4](decisions.md#d4)).
+
+- **New request `ValidateProblem`** `{validationId, boxText, formulaText}`. It parses and checks the texts. When there are no errors, it adds the box to the box store and the nodes to the expression and formula stores, all in one `modifyState`.
+- **Collision check.** When adding nodes, the server checks that a node already stored under the same hash is equal to the new one (`ExprF` and `FormF` have `Eq`). If it is not, validation fails with an error, instead of keeping the stored node.
+- **Response `ProblemValidated`** `{validationId, boxErrors, formulaErrors, result}`. `result` is null on failure, and otherwise holds the problem as hashes (`{scope, constraint}`), the parameter specifications, and the new box, expressions and formulas. Sending these with the response avoids waiting for the `KeepGettingFormulaNodes` push. The `validationId` lets the client ignore a stale response.
+- **The box excludes parameters.** As now, the validated box holds only the variables to split. Parameter values are added to it for each run by `substituteParams`.
+- **`RunSolverRequest`** replaces `problemName` with `problem :: {scope, constraint}`, together with the existing `paramValues`. The server builds the run's `LPPProblem` by looking up the box and copying the nodes reachable from the formula's root out of the stores, so that the solver does not carry the whole stores (finding 9). Example problems are run the same way, so `mkParams` no longer needs `exampleProblems`.
+- **An unknown hash is reported, not fatal.** If the box or a node is missing, for example after the server was restarted, the server replies with an error status for the run instead of calling `error`. `SolverRunStatus` gains a failure case with a message.
+- **`GetExampleProblems`** also sends each example's printed box and formula texts, so that the frontend can fill the editor.
+
+### Frontend
+
+- **Run bar** ([Params.vue](../lppaver2-frontend/src/Params.vue)): the dropdown becomes the current problem's name and a *Problem…* button. Parameter values stay in the run bar, because they belong to a run, not to the problem's definition.
+- **`ProblemEditor.vue`**, a Bootstrap 5 modal (`modal-xl`), with visibility controlled by Vue:
+  - a *Load example* dropdown, which asks before replacing unsaved edits, and a name field;
+  - a box textarea and a formula textarea, monospace and resizable, sized to their content;
+  - a *Validate* button. Each field gets a neutral, green (`is-valid`) or red (`is-invalid`) border, with its errors listed below as `line:column message`. Clicking an error selects that range in the textarea;
+  - after a successful validation, a preview of the parsed problem using `FormattedForm` and `BoxVarsShow`, which shows how operator precedence was read;
+  - *Use problem*, enabled only when the latest validation succeeded and the texts have not changed since. It makes the validated problem (hashes, parameter specifications, name and texts) the current problem of the run bar. Any edit resets the colours to neutral;
+  - *Cancel*.
+- **Drafts** are kept in a Pinia store, `problemEditorStore`, so that closing and reopening the modal keeps them.
+- **The problem's name** lives only in the frontend, as a label for the run bar and the run list.
+- **When a run fails because the server lacks the problem's nodes**, the frontend says so and offers to validate the stored texts again.
+
+### Tests
+
+- Parser: the round trip `parse (print p)` gives the same box hash and formula root hash for every example problem, and for randomly generated expressions (QuickCheck). `0.1` parses to exactly `1/10`. Precedence and associativity: `a - b - c` and `x * 1/3`. Error positions.
+- Checks: each error and warning in `checkProblem`.
+- Server: validating the same texts twice gives the same hashes; a run of a validated problem works; a run with an unknown hash gets an error status; the reachable-node extraction returns exactly the nodes of the formula; a simulated hash collision makes validation fail.
+- Frontend unit tests: the store marks a validation stale after an edit and ignores a stale response.
+
+## Phases
+
+1. Library parser, printer and checks, with tests. Can be merged on its own.
+1. Server: `ValidateProblem`, the collision check, the example texts, and the run request by hashes with its error status.
+1. Frontend: protocol types, store, modal and run bar.
+1. Notes: [CHANGELOG.md](../CHANGELOG.md), the server protocol (this overlaps with [F10](follow-up-register.md#ready-for-an-agent)), and a decision entry for the syntax.
+
+## Decisions
+
+Agreed by Michal on 2026-12-04 and recorded in [D4](decisions.md#d4):
+
+- **P1** One formula field per problem; `and` covers several constraints.
+- **P2** The infix syntax above, accepting ASCII and Unicode operators. SMT-LIB belongs to the importer ([#9](https://github.com/michalkonecny/LPPaver2/issues/9)).
+- **P3** The parser folds a `/` between two numbers, and a `-` in front of a number, into a single exact `ExprLit`. Nothing else is folded.
+- **P4** Parameters are declared in the box text, as `param eps = 0.1 in [0, 1]`.
+- **P5** No problem registry on the server. A run identifies its problem by the hashes of its box and formula, which a successful validation returns. (The agent had proposed a registry; Michal preferred hashes.)
+- **P6** megaparsec, which is in the Stackage snapshot, is added to [package.yaml](../package.yaml).
+
+## Later
+
+- Syntax highlighting, using CodeMirror instead of textareas.
+- `let` bindings in the syntax, since printing `vcApproxSinLE` repeats its shared subexpression.
+- Saving and loading problems as files or in browser storage.
+- Removing unused nodes and boxes from the server's stores, with [#6](https://github.com/michalkonecny/LPPaver2/issues/6).
+- Warnings about domain problems, such as `sqrt` of a possibly negative expression.
