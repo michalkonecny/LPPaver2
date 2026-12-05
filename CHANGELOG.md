@@ -1,28 +1,75 @@
 # Changelog
 
-## Unreleased
+Notable changes to LPPaver2, newest first. Until LPPaver2 has releases, changes are recorded under dated headings rather than under version numbers.
 
-- Add a "Show steps" switch to the frontend, sent as the new `sendSteps` field of `RunSolverRequest`. When it is off, the server neither records nor sends the steps: the solver threads only add up the volumes decided by each step with one atomic update, without taking the server state lock, and the server sends the resulting inner, outer, given-up and todo percentages in the new `stats` field of `SolverRunStatusUpdate` (null when steps are sent, as clients then compute them from the steps). The frontend then shows only the run status, timing and these percentages. For example, `cubicReduction` with 4 threads finishes in 51 s instead of 86 s and sends 10 KB instead of 247 MB.
-- Fix the volume of boxes with an excluded region, ie the regions removed by linear or simplex pruning. The frontend multiplied the excluded region's widths over all variables including the zero-width parameters, so for problems with a parameter it counted every partial cut as the whole box and reported percentages such as "Outer: 174.66%". The backend's `boxAreaD`, used for the coverage in log output, ignored the excluded region altogether. Both now subtract the part of the excluded region inside the box, over the volume variables only.
-- Run the server with the parallel garbage collector turned off (`-N -qg`). On a 32-core machine the parallel collector made solver runs take about twice as long and use several times more CPU time.
-- The server measures the wall clock time and the overall CPU time of each solver run and sends them with every run status update; the frontend shows them next to the run status.
-- Force each step's pruning and splitting results in the solver thread before recording the step in the server state. Previously laziness deferred this work into the state update, which holds the state lock and so serialised the solver threads.
-- The server no longer sends the evaluation info (expression and formula values) with every step. The frontend requests it with the new `RequestGetEvalInfo` request (answered by `ResponseEvalInfo`) when a step is focused, and caches it per run.
-- Linear pruning no longer uses affine-arithmetic linearisations of nonlinear comparisons, only comparisons that are exactly linear, so its effect no longer depends on the evaluation arithmetic. AA linearisations are used only by AA simplex pruning.
-- Replace the `useSimplex` switch with independent `useLinearPrune`, `useSimplexAA` and `useSimplexAD` switches in the pruning method, solver request and frontend. Linearisations are no longer selected by the evaluation arithmetic: AD corner linearisations also work with affine evaluation (using ball enclosures of the affine values), AA and AD linearisations are combined into one LP when both are enabled, and AA simplex has no effect under interval evaluation.
-- Replace the `CanLineariseEval` and `CanProvideSimplexRelaxations` classes with explicit relaxation sources (`exactRelaxation`, `affineRelaxations`, `adCornerRelaxations`) combined by `relaxComparisonWith`; `linearPruneWith` and `simplexPrune` now take the resulting relaxation function instead of evaluated expression values.
-- Make `simplexPrune` a pure function; the simplex-method solver no longer requires IO.
-- Pin simplex-method to `03b1e35`, which drops the `MonadIO` requirement from the two-phase simplex solver.
-- Collect formula variables by visiting each reachable formula and expression hash once, avoiding repeated expansion of shared DAGs.
-- Share affine source-variable preparation across comparisons within each ordinary or simplex pruning call.
-- Skip simplex objectives for volume variables absent from the extracted constraints, preserving their domains and feasibility checks.
-- Leave parameter domains unchanged during bound application while continuing to detect contradictory parameter bounds.
-- Reuse the filtered relaxation coefficients when constructing simplex constraints and remove an unreachable empty-map check.
-- Scope the simplex-method dependency to the library component that imports it.
-- Pin the AERN2 affine package to upstream `michalkonecny/aern2` at `c507b29`, where the reciprocal intercept provenance fix (`6eac549`) is integrated, instead of the temporary `rasheedja/aern2` fork. This retains upstream trigonometric and reciprocal fallback fixes while preserving independent reciprocal intercept uncertainty.
-- Test that ordinary and simplex pruning retain feasible points for independent reciprocal expressions with matching ranges, in both interval and affine arithmetic.
-- Pin simplex-method to `9d59ab1` for Bland's anti-cycling rule and removal of artificial basic variables before phase two, retaining the earlier merged fixes and cleanups.
-- Test that square-root simplex pruning tightens strictly positive domains while retaining generated feasible boundary points.
-- Reuse `isCertainlyNonZero` when guarding interval reciprocals instead of maintaining a duplicate endpoint predicate.
-- Use the existing exact `rational` conversion for affine coefficients instead of a local MPFloat conversion wrapper.
-- Remove the duplicate `simplexPruneWithEvalValues` entry point; use `simplexPrune` with its existing evaluated-expression argument.
+## Contents
+
+- [2026-11](#2026-11)
+  - [2026-11-28](#2026-11-28): notes workflow; changelog organised by date; "Show steps" switch, much faster runs without steps
+  - [2026-11-14](#2026-11-14): correct volumes of boxes with excluded regions; run timing; server parallelism fixes; simplex-method pinned to `03b1e35`
+  - [2026-11-13](#2026-11-13): evaluation info sent on demand; linear pruning uses only exactly linear comparisons
+- [2026-10](#2026-10)
+  - [2026-10-31](#2026-10-31): separate switches for linear, AA simplex and AD simplex pruning; explicit relaxation sources
+  - [2026-10-22](#2026-10-22): `simplexPrune` made pure
+  - [2026-10-09](#2026-10-09): AERN2 pinned to upstream; tests for reciprocal pruning
+  - [2026-10-04](#2026-10-04): fixes and clean-ups in pruning and simplex; simplex-method and AERN2 pins
+- [Before 2026-10-04](#before-2026-10-04)
+
+Each entry starts with an area tag: **solver**, **pruning**, **server**, **frontend**, **deps**, **tests** or **notes**, and ends with who directed the change and the commit, when known.
+Entries before 2026-11-28 were originally in a single "Unreleased" section; their dates are those of the commits that last changed them.
+
+To add an entry: put it under today's `### YYYY-MM-DD` heading, creating the heading (and the `## YYYY-MM` month heading) if needed, and add or update the date's line in the contents above. When merging between forks, combine entries with the same date under one heading.
+
+## 2026-11
+
+### 2026-11-28
+
+- **notes** Organise this changelog under dated headings, newest first, with a contents list, until LPPaver2 has releases. Add the layered notes workflow ([notes-workflow.md](docs/notes-workflow.md)): the agent guide [AGENTS.md](AGENTS.md), which [CLAUDE.md](CLAUDE.md) imports, the index [README.md](docs/README.md), [decisions.md](docs/decisions.md), [ideas.md](docs/ideas.md), [follow-up-register.md](docs/follow-up-register.md) and the dated working-memory notes in [working-memory-agents/](working-memory-agents/), linked to the GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3). [#11](https://github.com/michalkonecny/LPPaver2/issues/11) (Michal)
+- **frontend** Add a "Show steps" switch to the frontend, sent as the new `sendSteps` field of `RunSolverRequest`. When it is off, the server neither records nor sends the steps: the solver threads only add up the volumes decided by each step with one atomic update, without taking the server state lock, and the server sends the resulting inner, outer, given-up and todo percentages in the new `stats` field of `SolverRunStatusUpdate` (null when steps are sent, as clients then compute them from the steps). The frontend then shows only the run status, timing and these percentages. For example, `cubicReduction` with 4 threads finishes in 51 s instead of 86 s and sends 10 KB instead of 247 MB. [#3](https://github.com/michalkonecny/LPPaver2/issues/3) (Michal, `5a53f6d`)
+
+### 2026-11-14
+
+- **solver** Fix the volume of boxes with an excluded region, ie the regions removed by linear or simplex pruning. The frontend multiplied the excluded region's widths over all variables including the zero-width parameters, so for problems with a parameter it counted every partial cut as the whole box and reported percentages such as "Outer: 174.66%". The backend's `boxAreaD`, used for the coverage in log output, ignored the excluded region altogether. Both now subtract the part of the excluded region inside the box, over the volume variables only. (Michal, `b76cb17`)
+- **server** Run the server with the parallel garbage collector turned off (`-N -qg`). On a 32-core machine the parallel collector made solver runs take about twice as long and use several times more CPU time. (Michal, `b2bf8c8`)
+- **server** The server measures the wall clock time and the overall CPU time of each solver run and sends them with every run status update; the frontend shows them next to the run status. (Michal, `210f11d`)
+- **server** Force each step's pruning and splitting results in the solver thread before recording the step in the server state. Previously laziness deferred this work into the state update, which holds the state lock and so serialised the solver threads. (Michal, `6f5b648`)
+- **deps** Pin simplex-method to `03b1e35`, which drops the `MonadIO` requirement from the two-phase simplex solver. (Junaid, `9d6ed08`)
+
+### 2026-11-13
+
+- **server** The server no longer sends the evaluation info (expression and formula values) with every step. The frontend requests it with the new `RequestGetEvalInfo` request (answered by `ResponseEvalInfo`) when a step is focused, and caches it per run. (Michal, `8886475`)
+- **pruning** Linear pruning no longer uses affine-arithmetic linearisations of nonlinear comparisons, only comparisons that are exactly linear, so its effect no longer depends on the evaluation arithmetic. AA linearisations are used only by AA simplex pruning. (Michal, `4ec1731`)
+
+## 2026-10
+
+### 2026-10-31
+
+- **pruning** Replace the `useSimplex` switch with independent `useLinearPrune`, `useSimplexAA` and `useSimplexAD` switches in the pruning method, solver request and frontend. Linearisations are no longer selected by the evaluation arithmetic: AD corner linearisations also work with affine evaluation (using ball enclosures of the affine values), AA and AD linearisations are combined into one LP when both are enabled, and AA simplex has no effect under interval evaluation. (Michal, `89df346`)
+- **pruning** Replace the `CanLineariseEval` and `CanProvideSimplexRelaxations` classes with explicit relaxation sources (`exactRelaxation`, `affineRelaxations`, `adCornerRelaxations`) combined by `relaxComparisonWith`; `linearPruneWith` and `simplexPrune` now take the resulting relaxation function instead of evaluated expression values. (Michal, `89df346`)
+
+### 2026-10-22
+
+- **pruning** Make `simplexPrune` a pure function; the simplex-method solver no longer requires IO. (Junaid, `c065c27`)
+
+### 2026-10-09
+
+- **deps** Pin the AERN2 affine package to upstream `michalkonecny/aern2` at `c507b29`, where the reciprocal intercept provenance fix (`6eac549`) is integrated, instead of the temporary `rasheedja/aern2` fork. This retains upstream trigonometric and reciprocal fallback fixes while preserving independent reciprocal intercept uncertainty. (Junaid, `159d564`)
+- **tests** Test that ordinary and simplex pruning retain feasible points for independent reciprocal expressions with matching ranges, in both interval and affine arithmetic. (Junaid, `6a80c4d`)
+
+### 2026-10-04
+
+- **solver** Collect formula variables by visiting each reachable formula and expression hash once, avoiding repeated expansion of shared DAGs. (Junaid, `79fef2c`)
+- **pruning** Share affine source-variable preparation across comparisons within each ordinary or simplex pruning call. (Junaid, `0bf3ed5`)
+- **pruning** Skip simplex objectives for volume variables absent from the extracted constraints, preserving their domains and feasibility checks. (Junaid, `e48173c`)
+- **pruning** Leave parameter domains unchanged during bound application while continuing to detect contradictory parameter bounds. (Junaid, `f99d9ad`)
+- **pruning** Reuse the filtered relaxation coefficients when constructing simplex constraints and remove an unreachable empty-map check. (Junaid, `1f9e7d4`)
+- **deps** Scope the simplex-method dependency to the library component that imports it. (Junaid, `9bef544`)
+- **deps** Pin simplex-method to `9d59ab1` for Bland's anti-cycling rule and removal of artificial basic variables before phase two, retaining the earlier merged fixes and cleanups. (Junaid, `95b4b53`)
+- **tests** Test that square-root simplex pruning tightens strictly positive domains while retaining generated feasible boundary points. (Junaid, `3563246`)
+- **solver** Reuse `isCertainlyNonZero` when guarding interval reciprocals instead of maintaining a duplicate endpoint predicate. (Junaid, `d63e946`)
+- **solver** Use the existing exact `rational` conversion for affine coefficients instead of a local MPFloat conversion wrapper. (Junaid, `c0ac890`)
+- **pruning** Remove the duplicate `simplexPruneWithEvalValues` entry point; use `simplexPrune` with its existing evaluated-expression argument. (Junaid, `54d6aaa`)
+
+## Before 2026-10-04
+
+There was no changelog before 2026-10-04. See the git history, which starts with `cb63fb0` on 2025-07-12, and [background.md](docs/background.md).
