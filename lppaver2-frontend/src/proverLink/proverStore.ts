@@ -16,13 +16,17 @@ import {
   type ProverResponse,
   type ProverRequest,
   type RunSolverRequest,
+  type ProblemTexts,
+  type ProblemValidatedResponse,
   sendProverRequest,
 } from './proverMessage';
 import type { Step } from '@/steps/steps';
 
 export type RunInfo = {
   runId: string;
+  /** a label for the problem; the prover identifies it by its hashes */
   problemName: string;
+  problem: Problem;
   paramValues: Record<string, number>;
   status: RunStatus;
   /** how long the run has taken so far, or in total once finished; null until the prover reports it */
@@ -34,10 +38,14 @@ export type RunInfo = {
   stats: PavingStats | null;
   /** evaluation info of progress steps by their problem, only for the steps for which it has been requested */
   evalInfos: Record<ProblemHash, EvalInfo>;
+  /** why the solver did not start, when the status is SolverFailed */
+  failure: string | null;
 };
 
 export const useProverStore = defineStore('prover', () => {
   const exampleProblemsList: Ref<Array<[string, ProblemWithParamSpec]>> = ref([]);
+  /** the example problems as the texts of the problem editor, by name */
+  const exampleTexts: Ref<Record<string, ProblemTexts>> = ref({});
   const boxes: Ref<Record<BoxHash, Box>> = ref({});
   const exprs: Ref<Record<ExprHash, ExprF<ExprHash>>> = ref({});
   const forms: Ref<Record<FormHash, FormF<ExprHash, FormHash>>> = ref({});
@@ -48,6 +56,8 @@ export const useProverStore = defineStore('prover', () => {
 
   const exports = {
     exampleProblemsList,
+    exampleTexts,
+    validateProblem,
     boxes,
     exprs,
     forms,
@@ -89,6 +99,7 @@ export const useProverStore = defineStore('prover', () => {
 
   async function startRun(
     problemName: string,
+    problem: Problem,
     paramValues: Record<string, number>,
     arithmetic: Arithmetic,
     pruning: Pick<RunSolverRequest, 'useLinearPrune' | 'useSimplexAA' | 'useSimplexAD'>,
@@ -102,7 +113,7 @@ export const useProverStore = defineStore('prover', () => {
       tag: 'RequestRunSolver',
       contents: {
         runId,
-        problemName,
+        problem: { scope: problem.scope, constraint: problem.constraint },
         paramValues,
         arithmetic,
         ...pruning,
@@ -117,6 +128,7 @@ export const useProverStore = defineStore('prover', () => {
     runs.value[runId] = reactive({
       runId,
       problemName,
+      problem,
       paramValues,
       status: 'RequestSent',
       timing: null,
@@ -124,9 +136,33 @@ export const useProverStore = defineStore('prover', () => {
       steps: [], // TODO: try this out
       stats: null,
       evalInfos: {},
+      failure: null,
     });
 
     currentRunId.value = runId;
+  }
+
+  // validations that have been sent and not answered yet, by their id
+  const pendingValidations = new Map<string, (response: ProblemValidatedResponse) => void>();
+
+  /**
+   * Ask the prover to read a problem from the texts of the problem editor.
+   * The returned promise resolves with the prover's response, by which time the problem's box and nodes,
+   * if it has no errors, are in this store.
+   */
+  async function validateProblem(
+    validationId: string,
+    boxText: string,
+    formulaText: string,
+  ): Promise<ProblemValidatedResponse> {
+    const ws = await getProverWS();
+    return new Promise((resolve) => {
+      pendingValidations.set(validationId, resolve);
+      sendProverRequest(ws, {
+        tag: 'RequestValidateProblem',
+        contents: { validationId, boxText, formulaText },
+      });
+    });
   }
 
   function generateRunId(): string {
@@ -182,7 +218,22 @@ export const useProverStore = defineStore('prover', () => {
       switch (message.tag) {
         case 'ResponseExampleProblems': {
           exampleProblemsList.value = message.contents.problems;
+          exampleTexts.value = message.contents.texts ?? {};
           boxes.value = { ...boxes.value, ...message.contents.boxes };
+          break;
+        }
+        case 'ResponseProblemValidated': {
+          const response = message.contents;
+          if (response.result) {
+            boxes.value = { ...boxes.value, ...response.result.boxes };
+            exprs.value = { ...exprs.value, ...response.result.exprs };
+            forms.value = { ...forms.value, ...response.result.forms };
+          }
+          const resolve = pendingValidations.get(response.validationId);
+          if (resolve) {
+            pendingValidations.delete(response.validationId);
+            resolve(response);
+          }
           break;
         }
         case 'ResponseNewFormulaNodes': {
@@ -191,10 +242,11 @@ export const useProverStore = defineStore('prover', () => {
           break;
         }
         case 'ResponseSolverRunStatusUpdate': {
-          const { runId, status, timing, newSteps, newBoxes, stats } = message.contents;
+          const { runId, status, timing, newSteps, newBoxes, stats, failure } = message.contents;
           if (runs.value[runId]) {
             runs.value[runId].status = status;
             runs.value[runId].timing = timing;
+            runs.value[runId].failure = failure;
             if (stats) {
               runs.value[runId].stats = stats;
             }

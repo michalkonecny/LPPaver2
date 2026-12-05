@@ -13,6 +13,14 @@ export type GetExampleProblemsRequest = [];
 export type ExampleProblemsResponse = {
   problems: Array<[string, ProblemWithParamSpec]>;
   boxes: Record<BoxHash, Box>;
+  /** each example problem as the texts of the problem editor, by the problem's name */
+  texts: Record<string, ProblemTexts>;
+};
+
+/** a problem as the two texts of the problem editor */
+export type ProblemTexts = {
+  boxText: string;
+  formulaText: string;
 };
 
 export type ProblemWithParamSpec = {
@@ -44,7 +52,9 @@ export type Arithmetic =
 
 export type RunSolverRequest = {
   runId: string;
-  problemName: string;
+  /** the problem by its hashes; the prover must have it, from the example problems or a validation */
+  problem: Problem;
+  /** the values of the problem's parameters */
   paramValues: Record<string, number>;
   arithmetic: Arithmetic;
   useLinearPrune: boolean;
@@ -65,6 +75,8 @@ export type SolverRunStatusUpdate = {
   newBoxes: Record<BoxHash, Box>;
   /** how much of the problem's box has been decided so far, sent only when steps are not sent */
   stats: PavingStats | null;
+  /** why the solver did not start, when the status is SolverFailed */
+  failure: string | null;
 };
 
 /** percentages of the volume of the problem's box */
@@ -82,7 +94,7 @@ export type RunTiming = {
   cpuSeconds: number;
 };
 
-export type RunStatus = 'RequestSent' | 'SolverRunning' | 'SolverFinished';
+export type RunStatus = 'RequestSent' | 'SolverRunning' | 'SolverFinished' | 'SolverFailed';
 
 // getting the evaluation info of a step on demand
 
@@ -99,6 +111,51 @@ export type EvalInfoResponse = {
   evalInfo: EvalInfo | null;
 };
 
+// reading a problem from the texts of the problem editor
+
+export type ValidateProblemRequest = {
+  /** sent back with the response, so that stale responses can be ignored */
+  validationId: string;
+  boxText: string;
+  formulaText: string;
+};
+
+export type ProblemValidatedResponse = {
+  validationId: string;
+  boxDiagnostics: Diagnostic[];
+  formulaDiagnostics: Diagnostic[];
+  /** present exactly when there are no errors */
+  result: ValidatedProblem | null;
+};
+
+export type ValidatedProblem = {
+  problem: Problem;
+  paramSpecs: ParamSpec[];
+  /** the problem's box and nodes, so that they need not arrive by KeepGettingFormulaNodes first */
+  boxes: Record<BoxHash, Box>;
+  exprs: Record<ExprHash, ExprF<ExprHash>>;
+  forms: Record<FormHash, FormF<ExprHash, FormHash>>;
+};
+
+export type Diagnostic = {
+  severity: 'SeverityError' | 'SeverityWarning';
+  range: SourceRange;
+  message: string;
+};
+
+/**
+ * A range of characters, end exclusive. Offsets count characters (code points) from 0,
+ * lines and columns count from 1.
+ */
+export type SourceRange = {
+  startOffset: number;
+  endOffset: number;
+  startLine: number;
+  startColumn: number;
+  endLine: number;
+  endColumn: number;
+};
+
 //////////////////////////////
 // Overall request and response types
 
@@ -106,13 +163,15 @@ export type ProverRequest =
   | { tag: 'RequestGetExampleProblems'; contents: GetExampleProblemsRequest }
   | { tag: 'RequestKeepGettingFormulaNodes'; contents: KeepGettingFormulaNodesRequest }
   | { tag: 'RequestRunSolver'; contents: RunSolverRequest }
-  | { tag: 'RequestGetEvalInfo'; contents: GetEvalInfoRequest };
+  | { tag: 'RequestGetEvalInfo'; contents: GetEvalInfoRequest }
+  | { tag: 'RequestValidateProblem'; contents: ValidateProblemRequest };
 
 export type ProverResponse =
   | { tag: 'ResponseExampleProblems'; contents: ExampleProblemsResponse }
   | { tag: 'ResponseNewFormulaNodes'; contents: NewFormulaNodesResponse }
   | { tag: 'ResponseSolverRunStatusUpdate'; contents: SolverRunStatusUpdate }
-  | { tag: 'ResponseEvalInfo'; contents: EvalInfoResponse };
+  | { tag: 'ResponseEvalInfo'; contents: EvalInfoResponse }
+  | { tag: 'ResponseProblemValidated'; contents: ProblemValidatedResponse };
 
 export function sendProverRequest(ws: Websocket, request: ProverRequest) {
   ws.send(JSON.stringify(request));

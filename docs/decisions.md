@@ -9,6 +9,7 @@ Conventions for the notes themselves are not recorded here; they are defined, wi
 - [D1](#d1): Separate switches for linear, AA simplex and AD simplex pruning (2026-10-31, Michal)
 - [D2](#d2): Linear pruning uses only exactly linear comparisons (2026-11-13, Michal)
 - [D3](#d3): The server runs without the parallel garbage collector (2026-11-14, Michal)
+- [D4](#d4): Design of the problem editor (2026-12-04, Michal)
 
 ## How to Add a Decision
 
@@ -46,3 +47,12 @@ D1 to D3 were reconstructed by an agent from the changelog on 2026-11-28 and con
 - Why: on a 32-core machine the parallel collector made solver runs take about twice as long and use several times more CPU time.
 - Alternative: GHC's default parallel collector.
 - Source: [CHANGELOG.md, 2026-11-14](../CHANGELOG.md#2026-11-14) and the comment in [package.yaml](../package.yaml).
+
+## D4
+
+**Design of the problem editor.** 2026-12-04, Michal.
+
+- Decision: for the problem editor ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)), the server parses and checks the problem texts only when the user asks for validation. The syntax is infix, with ASCII and Unicode operators; a problem has one formula; parameters are declared in the box text; and `p/q` and `-c` are read as exact literals. There is no problem registry on the server: a successful validation returns the hashes of the box and formula, and a run identifies its problem by them. The parser uses megaparsec. Details are P1–P6 in [problem-editor.md](problem-editor.md#decisions).
+- Why: a single grammar on the server keeps literals exact and the frontend consistent with the solver. Identifying problems by hashes matches how the frontend already refers to problems, and needs no server state beyond the existing stores.
+- Alternatives: a problem registry on the server with problem ids; an SMT-LIB-like syntax; several formula fields per problem.
+- Source: the review of Michal's outline, 2026-12-04, in [working-memory-agents/2026-12-04-michal-problem-editor.md](../working-memory-agents/2026-12-04-michal-problem-editor.md).

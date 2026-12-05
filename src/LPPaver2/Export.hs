@@ -19,6 +19,7 @@ import Data.Text.Lazy.Builder.Int qualified as B
 import GHC.Records (getField)
 import LPPaver2.BranchAndPrune (LPPPaving, LPPProblem)
 import LPPaver2.ExampleProblems (LPPProblemWithParamSpec (..), ParamSpec (..))
+import LPPaver2.ProblemText.Parse (Diagnostic, Severity, SourceRange)
 import LPPaver2.RealConstraints
 import LPPaver2.RealConstraints.Eval (EvaluatedFormR (..))
 import MixedTypesNumPrelude
@@ -152,6 +153,19 @@ paramSpecToJSON (ParamSpec {paramName, defaultValue, minValue, maxValue}) =
 
 rationalToDouble :: Rational -> Double
 rationalToDouble = realToFrac
+
+------------------------------------------------
+-- Diagnostics of problem texts
+------------------------------------------------
+
+instance A.ToJSON Severity where
+  toEncoding = A.genericToEncoding A.defaultOptions
+
+instance A.ToJSON SourceRange where
+  toEncoding = A.genericToEncoding A.defaultOptions
+
+instance A.ToJSON Diagnostic where
+  toEncoding = A.genericToEncoding A.defaultOptions
 
 instance A.ToJSON LPPPaving where
   toJSON = lppPavingToJSON

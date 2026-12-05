@@ -9,6 +9,8 @@ module ServerState
     new,
     addBoxes,
     addForms,
+    ProblemCollision (..),
+    addProblemChecked,
     addNewSteps,
     startRun,
     finishRun,
@@ -30,8 +32,8 @@ import Data.Sequence qualified as Seq
 import GHC.Generics (Generic)
 import GHC.Records
 import BranchAndPrune.BranchAndPrune qualified as BP
-import LPPaver2.BranchAndPrune (LPPStep)
-import LPPaver2.RealConstraints (Box (..), BoxHash, BoxStore, EvaluatedForm, ExprStore, Form (..), FormHash, FormStore)
+import LPPaver2.BranchAndPrune (LPPProblem, LPPStep)
+import LPPaver2.RealConstraints (Box (..), Box_ (..), BoxHash, BoxStore, EvaluatedForm, ExprStore, Form (..), FormHash, FormStore, StoreCollision (..), unionStoresChecked)
 import Prelude
 
 -- All fields are strict so that forcing a state to WHNF also forces the spines of its maps,
@@ -121,6 +123,28 @@ addForms newForms state =
   where
     newExprNodes = List.map (\f -> f.nodesE) newForms
     newFormNodes = List.map (\f -> f.nodesF) newForms
+
+-- | Which store of a problem's nodes had a hash collision.
+data ProblemCollision = BoxCollision | FormulaCollision
+
+-- | Add the box and the formula nodes of a problem read from text,
+-- unless one of them differs from a stored node with the same hash.
+--
+-- Runs identify their problem by its hashes, so a collision must not go unnoticed:
+-- the stored node would be used in place of the new one.
+addProblemChecked :: LPPProblem -> ServerState -> Either ProblemCollision ServerState
+addProblemChecked problem state = do
+  boxes <- noCollision BoxCollision $ unionStoresChecked sameBox state.boxes (Map.singleton problem.scope.boxHash problem.scope)
+  exprs <- noCollision FormulaCollision $ unionStoresChecked (==) state.exprs problem.constraint.nodesE
+  forms <- noCollision FormulaCollision $ unionStoresChecked (==) state.forms problem.constraint.nodesF
+  pure state {boxes, exprs, forms}
+  where
+    noCollision collision = either (\(StoreCollision _) -> Left collision) Right
+    -- Box_'s Eq compares only the intervals. Boxes read from text have no excluded region.
+    sameBox b1 b2 =
+      b1.box_ == b2.box_
+        && b1.box_.splitOrder == b2.box_.splitOrder
+        && b1.box_.volumeVars == b2.box_.volumeVars
 
 -- | Record new steps for a run, together with their boxes and formula nodes.
 -- This is called by the solver threads for every step, so it needs to be cheap.

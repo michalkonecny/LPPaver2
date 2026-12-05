@@ -17,7 +17,9 @@ Index of the project notes. How they are organised and when to update them is de
 
 ## Topic Notes
 
-None yet. Planned: pruning, server protocol, benchmarks, dependencies (see [follow-up-register.md](follow-up-register.md#ready-for-an-agent)).
+- [problem-editor.md](problem-editor.md): plan for the problem and formula editor ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)), draft.
+
+Planned: pruning, server protocol, benchmarks, dependencies (see [follow-up-register.md](follow-up-register.md#ready-for-an-agent)).
 
 ## Working Memory
 

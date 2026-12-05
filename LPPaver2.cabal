@@ -29,6 +29,8 @@ library
       LPPaver2.ExampleProblems
       LPPaver2.Export
       LPPaver2.LinearPrune
+      LPPaver2.ProblemText.Parse
+      LPPaver2.ProblemText.Print
       LPPaver2.RealConstraints
       LPPaver2.RealConstraints.Boxes
       LPPaver2.RealConstraints.Eval
@@ -37,6 +39,7 @@ library
       LPPaver2.RealConstraints.EvalArithmetic.MPBall
       LPPaver2.RealConstraints.Expr
       LPPaver2.RealConstraints.Form
+      LPPaver2.RealConstraints.Stores
       LPPaver2.SimplexPrune
   other-modules:
       LPPaver2.Linearisation
@@ -62,6 +65,7 @@ library
     , containers
     , hashable
     , hspec
+    , megaparsec
     , mixed-types-num
     , monad-logger
     , mtl
@@ -76,12 +80,14 @@ executable lppaver2-server
   main-is: runServer.hs
   other-modules:
       Connection
+      ProblemRef
       RequestHandler
       Requests
       Requests.EvalInfo
       Requests.ExampleProblems
       Requests.FormulaNodes
       Requests.RunSolver
+      Requests.ValidateProblem
       ServerState
       Paths_LPPaver2
   autogen-modules:
@@ -108,6 +114,7 @@ executable lppaver2-server
     , containers
     , hashable
     , hspec
+    , megaparsec
     , mixed-types-num
     , monad-logger
     , mtl
@@ -124,10 +131,13 @@ test-suite LPPaver2-test
   other-modules:
       LPPaver2.BranchAndPruneSpec
       LPPaver2.LinearPruneSpec
+      LPPaver2.ProblemText.ParseSpec
+      LPPaver2.ProblemText.PrintSpec
       LPPaver2.PruneSpecSupport
       LPPaver2.RealConstraints.BoxesSpec
       LPPaver2.RealConstraints.EvalSpec
       LPPaver2.RealConstraints.FormSpec
+      LPPaver2.RealConstraints.StoresSpec
       LPPaver2.SimplexPruneSpec
       Paths_LPPaver2
   autogen-modules:
@@ -155,6 +165,7 @@ test-suite LPPaver2-test
     , containers
     , hashable
     , hspec
+    , megaparsec
     , mixed-types-num
     , monad-logger
     , mtl

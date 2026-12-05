@@ -4,12 +4,16 @@
   import { useStepsStore } from './steps/stepsStore';
   import { useProverStore } from './proverLink/proverStore.ts';
   import type { Arithmetic, ParamSpec } from './proverLink/proverMessage.ts';
+  import { useProblemEditorStore } from './problems/problemEditorStore';
   import { getStepColour, getTruthColour } from './styling.ts';
 
   const stepsStore = useStepsStore();
   const { numberOfSteps, stepsStats } = storeToRefs(stepsStore);
   const proverStore = useProverStore();
   const { currentRunId } = storeToRefs(proverStore);
+  const problemEditorStore = useProblemEditorStore();
+  // the problem chosen in the problem editor
+  const { currentProblem } = storeToRefs(problemEditorStore);
 
   const currentRunInfo = computed(() => {
     if (!currentRunId.value) return null;
@@ -31,16 +35,8 @@
   }
 
   const canStartRun = computed(
-    () => selectedProblemName.value !== null && currentRunStatus.value !== 'SolverRunning',
+    () => currentProblem.value !== null && currentRunStatus.value !== 'SolverRunning',
   );
-
-  const selectedProblemName = ref<string | null>(null);
-  const selectedProblem = computed(() => {
-    if (!selectedProblemName.value) {
-      return null;
-    }
-    return proverStore.exampleProblems[selectedProblemName.value];
-  });
 
   type ArithType = 'BallArithmetic' | 'AffineArithmetic';
 
@@ -76,7 +72,7 @@
   const params = ref<ParamValue[]>([]);
 
   function run() {
-    if (!selectedProblemName.value) return;
+    if (!currentProblem.value) return;
 
     // transform params array into a record of paramName -> val
     const paramsObj: Record<string, number> = {};
@@ -87,7 +83,8 @@
     stepsStore.resetSteps();
 
     proverStore.startRun(
-      selectedProblemName.value,
+      currentProblem.value.name,
+      currentProblem.value.problem,
       paramsObj,
       selectedArithmetic.value,
       {
@@ -101,7 +98,7 @@
     );
   }
 
-  watch(selectedProblem, (newProblem) => {
+  watch(currentProblem, (newProblem) => {
     if (newProblem) {
       proverStore.resetRunId();
       stepsStore.previewProblem(newProblem.problem);
@@ -115,14 +112,16 @@
 
 <template>
   <div class="d-flex align-items-baseline gap-2">
-    <!-- problem selector -->
-    <div class="mb-2">
-      <select class="form-select" v-model="selectedProblemName">
-        <option :value="null">Select a problem</option>
-        <option v-for="([name, p], i) in proverStore.exampleProblemsList" :key="name" :value="name">
-          {{ name }}
-        </option>
-      </select>
+    <!-- the current problem, chosen in the problem editor -->
+    <div class="mb-2 d-flex align-items-baseline gap-2">
+      <span class="fw-semibold text-nowrap">{{ currentProblem?.name ?? 'No problem' }}</span>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm text-nowrap"
+        @click="problemEditorStore.open()"
+      >
+        <i class="bi bi-pencil-square me-1"></i>Problem…
+      </button>
     </div>
     <!-- parameter inputs -->
     <div v-if="params.length > 0">
@@ -135,6 +134,7 @@
         <input
           type="number"
           class="form-control"
+          style="width: 7em"
           :id="param.spec.paramName"
           v-model.number="param.val"
           :min="param.spec.minValue"
@@ -211,8 +211,11 @@
       <span v-if="currentRunStatus === 'RequestSent'">Run in progress...</span>
       <span v-else-if="currentRunStatus === 'SolverRunning'">Run in progress...</span>
       <span v-else-if="currentRunStatus === 'SolverFinished'">Run finished</span>
+      <span v-else-if="currentRunStatus === 'SolverFailed'" class="text-danger"
+        >Run failed: {{ currentRunInfo?.failure }}</span
+      >
       <span
-        v-if="currentRunTiming"
+        v-if="currentRunTiming && currentRunStatus !== 'SolverFailed'"
         class="ms-2"
         title="Wall clock time and CPU time of the prover process summed over all its threads"
       >

@@ -4,6 +4,9 @@ Notable changes to LPPaver2, newest first. Until LPPaver2 has releases, changes 
 
 ## Contents
 
+- [2026-12](#2026-12)
+  - [2026-12-05](#2026-12-05): problem editor in the frontend; a skill and browser driver for running LPPaver2
+  - [2026-12-04](#2026-12-04): problem editor plan; reading and printing problems as text; validating problems on the server and running them by their hashes
 - [2026-11](#2026-11)
   - [2026-11-28](#2026-11-28): notes workflow; changelog organised by date; "Show steps" switch, much faster runs without steps
   - [2026-11-14](#2026-11-14): correct volumes of boxes with excluded regions; run timing; server parallelism fixes; simplex-method pinned to `03b1e35`
@@ -19,6 +22,19 @@ Each entry starts with an area tag: **solver**, **pruning**, **server**, **front
 Entries before 2026-11-28 were originally in a single "Unreleased" section; their dates are those of the commits that last changed them.
 
 To add an entry: put it under today's `### YYYY-MM-DD` heading, creating the heading (and the `## YYYY-MM` month heading) if needed, and add or update the date's line in the contents above. When merging between forks, combine entries with the same date under one heading.
+
+## 2026-12
+
+### 2026-12-05
+
+- **frontend** Replace the example-problem dropdown with a problem editor: the *Problem…* button in the run bar opens a modal with a box text and a formula text, which can be filled from an example. *Validate* (or Ctrl+Enter) sends the texts to the prover, then marks each text green or red and lists its errors and warnings; clicking one selects it in the text. A valid problem is shown as the prover read it, and *Use problem* makes it the problem that runs are started with. Syntax errors no longer list the Unicode minus separately. [#8](https://github.com/michalkonecny/LPPaver2/issues/8) (Michal)
+- **tests** Add the Claude Code skill [run-lppaver2](.claude/skills/run-lppaver2/SKILL.md): how to build, start, drive and stop the server and the frontend, with a line-command driver that controls the frontend in headless Chrome through playwright-core. (Michal)
+
+### 2026-12-04
+
+- **notes** Plan the problem editor in [problem-editor.md](docs/problem-editor.md) and record its design as decision [D4](docs/decisions.md#d4). [#8](https://github.com/michalkonecny/LPPaver2/issues/8) (Michal, `c225b7d`)
+- **solver** Read problems from text and print them back exactly, for the problem editor: the new modules [LPPaver2.ProblemText.Parse](src/LPPaver2/ProblemText/Parse.hs) and [LPPaver2.ProblemText.Print](src/LPPaver2/ProblemText/Print.hs). A problem is a box text, such as `x in [0, 2]` and `param eps = 0.1 in [0, 1]`, and a formula text, such as `x + eps <= y and y <= z ==> x <= z`. Numbers are read exactly, as rationals. Reading reports errors and warnings with their positions, such as undeclared or unused variables. Every example problem prints and reads back with the same hashes. Adds the dependency megaparsec. [#8](https://github.com/michalkonecny/LPPaver2/issues/8) (Michal, `af6858c`)
+- **server** New request `RequestValidateProblem`, answered by `ResponseProblemValidated`: the server reads a problem from its box and formula texts and reports errors and warnings. If there are none, it adds the problem's box and nodes to its stores, refusing them if a hash collides with a different stored node, and sends back the problem's hashes, parameter specifications and nodes. `RunSolverRequest` now identifies the problem by these hashes (`problem: {scope, constraint}`) instead of by `problemName`, for example problems too. A run whose problem the server does not have, or whose parameters lack a value, gets the new status `SolverFailed` with the reason in the new field `failure`, instead of an `error` in the server. `ResponseExampleProblems` also sends each example as editor texts (`texts`). The frontend starts runs by the problem's hashes and shows why a run failed. The new script [e2e/problemEditor.mjs](e2e/problemEditor.mjs) checks these requests against a running server. [#8](https://github.com/michalkonecny/LPPaver2/issues/8) (Michal)
 
 ## 2026-11
 
