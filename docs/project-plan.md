@@ -86,3 +86,4 @@ The backlog of the GitHub project. *The order is not yet decided (see [F2](follo
 - Aborting a long run with a *Stop* button: each solver thread stops when it has finished its current step ([#14](https://github.com/michalkonecny/LPPaver2/issues/14)).
 - Easy installation and deployment: a Docker image and user documentation ([#7](https://github.com/michalkonecny/LPPaver2/issues/7)).
 - Importing compatible SMT problems ([#9](https://github.com/michalkonecny/LPPaver2/issues/9)).
+- Exporting the current validated problem to an SMT file ([#15](https://github.com/michalkonecny/LPPaver2/issues/15)).

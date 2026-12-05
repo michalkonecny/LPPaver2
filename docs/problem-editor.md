@@ -143,6 +143,6 @@ Agreed by Michal on 2026-12-04 and recorded in [D4](decisions.md#d4):
 
 - Syntax highlighting, using CodeMirror instead of textareas.
 - `let` bindings in the syntax, since printing `vcApproxSinLE` repeats its shared subexpression.
-- Saving and loading problems as files or in browser storage.
-- Removing unused nodes and boxes from the server's stores, with [#6](https://github.com/michalkonecny/LPPaver2/issues/6).
+- Saving and loading problems as files or in browser storage. Exporting the validated problem to an SMT file is [#15](https://github.com/michalkonecny/LPPaver2/issues/15).
+- Removing unused nodes and boxes from the server's stores, with [#13](https://github.com/michalkonecny/LPPaver2/issues/13), which was split from [#6](https://github.com/michalkonecny/LPPaver2/issues/6).
 - Warnings about domain problems, such as `sqrt` of a possibly negative expression.
