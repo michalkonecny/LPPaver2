@@ -4,13 +4,18 @@
   import { useStepsStore } from './steps/stepsStore';
   import { useProverStore } from './proverLink/proverStore.ts';
   import type { Arithmetic, ParamSpec } from './proverLink/proverMessage.ts';
+  import { sameProblem } from './problems/problems';
   import { useProblemEditorStore } from './problems/problemEditorStore';
+  import { useRunListStore } from './runs/runListStore';
+  import { formatSeconds, paramValuesSummary, type RunSettings } from './runs/runs';
   import { getStepColour, getTruthColour } from './styling.ts';
 
   const stepsStore = useStepsStore();
   const { numberOfSteps, stepsStats } = storeToRefs(stepsStore);
   const proverStore = useProverStore();
-  const { currentRunId } = storeToRefs(proverStore);
+  const { currentRunId, isRunUnderway, runs } = storeToRefs(proverStore);
+  const runListStore = useRunListStore();
+  const numberOfRuns = computed(() => Object.keys(runs.value).length);
   const problemEditorStore = useProblemEditorStore();
   // the problem chosen in the problem editor
   const { currentProblem } = storeToRefs(problemEditorStore);
@@ -25,14 +30,18 @@
   const currentRunTiming = computed(() => currentRunInfo.value?.timing ?? null);
 
   // Without steps, the prover sends the stats, otherwise they are computed from the steps.
-  const currentRunSendsSteps = computed(() => currentRunInfo.value?.sendSteps ?? true);
+  const currentRunSendsSteps = computed(() => currentRunInfo.value?.settings.sendSteps ?? true);
   const shownStats = computed(() =>
     currentRunSendsSteps.value ? stepsStats.value : (currentRunInfo.value?.stats ?? undefined),
   );
 
-  function formatSeconds(seconds: number): string {
-    return `${seconds.toFixed(2)} s`;
-  }
+  /** the shown run's problem and parameter values, when its problem is not the run bar's problem */
+  const currentRunOtherProblem = computed(() => {
+    const run = currentRunInfo.value;
+    if (!run || sameProblem(run.problem, currentProblem.value?.problem ?? null)) return null;
+    const params = paramValuesSummary(run.paramValues);
+    return params ? `${run.problemName} (${params})` : run.problemName;
+  });
 
   /** the status of a run that has not failed, as one text with its timing so far,
    *  eg "Run finished in 0.02 s (CPU 0.02 s)" */
@@ -48,9 +57,8 @@
     return `${text} ${finished ? 'in' : 'after'} ${wall} (CPU ${cpu})`;
   });
 
-  const canStartRun = computed(
-    () => currentProblem.value !== null && currentRunStatus.value !== 'SolverRunning',
-  );
+  // only one run can be underway at a time
+  const canStartRun = computed(() => currentProblem.value !== null && !isRunUnderway.value);
 
   type ArithType = 'BallArithmetic' | 'AffineArithmetic';
 
@@ -94,21 +102,26 @@
       paramsObj[param.spec.paramName] = param.val;
     }
 
-    stepsStore.resetSteps();
+    const settings: RunSettings = {
+      arithmetic: selectedArithmetic.value,
+      useLinearPrune: useLinearPrune.value,
+      useSimplexAA: useSimplexAA.value && canUseSimplexAA.value,
+      useSimplexAD: useSimplexAD.value,
+      giveUpAccuracy: giveUpAccuracy.value,
+      numberOfThreads: numberOfThreads.value,
+      sendSteps: showSteps.value,
+    };
 
+    stepsStore.resetView({
+      problem: currentProblem.value.problem,
+      settings,
+      status: 'RequestSent',
+    });
     proverStore.startRun(
       currentProblem.value.name,
       currentProblem.value.problem,
       paramsObj,
-      selectedArithmetic.value,
-      {
-        useLinearPrune: useLinearPrune.value,
-        useSimplexAA: useSimplexAA.value && canUseSimplexAA.value,
-        useSimplexAD: useSimplexAD.value,
-      },
-      giveUpAccuracy.value,
-      numberOfThreads.value,
-      showSteps.value,
+      settings,
     );
   }
 
@@ -247,6 +260,16 @@
     class="d-flex align-items-center column-gap-2 border-top mt-1 pt-1 small"
     style="min-height: 1.7rem; min-width: 0"
   >
+    <template v-if="currentRunInfo">
+      <span class="fw-semibold text-nowrap">#{{ currentRunInfo.seq }}</span>
+      <span
+        v-if="currentRunOtherProblem"
+        class="text-nowrap text-truncate"
+        style="max-width: 20em"
+        :title="currentRunOtherProblem"
+        >{{ currentRunOtherProblem }}</span
+      >
+    </template>
     <span v-if="!currentRunStatus" class="text-body-secondary">{{
       currentProblem ? 'Not run yet' : 'Choose a problem with the Problem… button'
     }}</span>
@@ -266,7 +289,8 @@
       "
       >{{ runProgressText }}</span
     >
-    <template v-if="shownStats && currentRunStatus !== 'SolverFailed'">
+    <!-- only for a run: the preview of a problem has no steps and nothing decided -->
+    <template v-if="currentRunInfo && shownStats && currentRunStatus !== 'SolverFailed'">
       <span v-if="currentRunSendsSteps" class="text-nowrap ms-2">{{ numberOfSteps }} step(s)</span>
       <span
         class="px-2 rounded text-nowrap"
@@ -287,5 +311,14 @@
         >Todo: {{ shownStats.percentTodo.toFixed(2) }}%</span
       >
     </template>
+    <!-- the list of the runs of this page session, for showing an earlier run -->
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm py-0 text-nowrap ms-auto"
+      :disabled="numberOfRuns === 0"
+      @click="runListStore.open()"
+    >
+      <i class="bi bi-list-ul me-1"></i>Runs ({{ numberOfRuns }})
+    </button>
   </div>
 </template>

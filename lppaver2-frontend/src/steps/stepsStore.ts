@@ -5,9 +5,9 @@ import { problemToProblemHash, type Problem, type ProblemHash } from '@/problems
 import { type ExprHash } from '../formulas/exprs';
 import { type FormOrExprHash } from '../formulas/forms';
 import { getStepProblem, type Step } from './steps';
-import { useProverStore } from '@/proverLink/proverStore';
 import type { PavingStats } from '@/proverLink/proverMessage';
-import { getBoxVolume } from '@/boxes/boxes';
+import { useProverStore, type RunInfo } from '@/proverLink/proverStore';
+import { pavingStatsFromSteps, shownSteps } from '@/runs/runs';
 
 export const useStepsStore = defineStore('steps', () => {
   const proverStore = useProverStore();
@@ -33,40 +33,8 @@ export const useStepsStore = defineStore('steps', () => {
 
   const stepsStats = computed<PavingStats | undefined>(() => {
     if (!rootProblem.value) return undefined;
-
-    // compute the total volume of the root problem's box
-    const proverStore = useProverStore();
     const rootBox = proverStore.getBox(rootProblem.value.scope);
-    const totalVolume = getBoxVolume(rootBox);
-
-    // compute the volumes of the boxes in the steps
-    let volumeInner = 0;
-    let volumeOuter = 0;
-    let volumeGivenUp = 0;
-    steps.value.forEach((step) => {
-      if (step.tag === 'ProgressStep') {
-        // progress steps
-        step.progressPaving.inner.boxes.forEach((boxH) => {
-          const box = proverStore.getBox(boxH);
-          volumeInner += getBoxVolume(box);
-        });
-        step.progressPaving.outer.boxes.forEach((boxH) => {
-          const box = proverStore.getBox(boxH);
-          volumeOuter += getBoxVolume(box);
-        });
-      } else if (step.tag === 'GiveUpOnProblemStep') {
-        volumeGivenUp += getBoxVolume(proverStore.getBox(step.problem.scope));
-      }
-    });
-
-    const volumeTodo = totalVolume - (volumeInner + volumeOuter + volumeGivenUp);
-
-    return {
-      percentInner: (100 * volumeInner) / totalVolume,
-      percentOuter: (100 * volumeOuter) / totalVolume,
-      percentGivenUp: (100 * volumeGivenUp) / totalVolume,
-      percentTodo: (100 * volumeTodo) / totalVolume,
-    };
+    return pavingStatsFromSteps(rootBox, steps.value, proverStore.getBox);
   });
 
   const exports = {
@@ -78,8 +46,10 @@ export const useStepsStore = defineStore('steps', () => {
     focusedProblemSubFormExpr,
     zoomedProblem,
     previewProblem,
+    showRun,
     setInitProblem,
     resetSteps,
+    resetView,
     stepFromProblem,
     evalInfoFromProblem,
     focusedExprValues,
@@ -103,6 +73,33 @@ export const useStepsStore = defineStore('steps', () => {
   async function previewProblem(problem: Problem) {
     resetSteps();
     setInitProblem(problem);
+  }
+
+  /**
+   * Make the given run the current run and show it: its steps, or, for a run without steps
+   * or one that failed to start, its problem.
+   * Refuses, returning false, while a run is underway, so that the view stays on the running run.
+   */
+  function showRun(runId: string): boolean {
+    const run = runs.value[runId];
+    if (!run || proverStore.isRunUnderway) return false;
+    if (runId === currentRunId.value) return true;
+    resetView(run);
+    currentRunId.value = runId;
+    return true;
+  }
+
+  /**
+   * Clear the view for the given run, before it becomes the current run.
+   * The steps of a run with steps are then shown as they come; the root problem is set from the first of them,
+   * whose box includes the parameter values. A run without steps, or one that failed to start, shows its problem.
+   */
+  function resetView(run: Pick<RunInfo, 'problem' | 'settings' | 'status'>) {
+    if (run.settings.sendSteps && run.status !== 'SolverFailed') {
+      resetSteps();
+    } else {
+      previewProblem(run.problem);
+    }
   }
 
   function stepFromProblem(p: Problem): Step | null {
@@ -137,9 +134,7 @@ export const useStepsStore = defineStore('steps', () => {
 
   watch(currentRunSteps, () => {
     if (!currentRunSteps.value) return;
-    const stepsExceptInitDone = currentRunSteps.value.filter(
-      (step: Step) => step.tag !== 'InitStep' && step.tag !== 'DoneStep',
-    );
+    const stepsExceptInitDone = shownSteps(currentRunSteps.value);
     steps.value = stepsExceptInitDone;
     numberOfSteps.value = stepsExceptInitDone.length;
     _problem2step.value = {};

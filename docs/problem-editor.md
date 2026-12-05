@@ -2,7 +2,7 @@
 
 Plan for issue [#8](https://github.com/michalkonecny/LPPaver2/issues/8): a frontend editor for problems (box and formula), replacing the example-problem dropdown.
 
-*Status: planned 2026-12-04 from Michal's outline and an agent review; Phases 1–3 implemented, and reviewed by Michal on 2026-12-05. The branch `problem-editor` is stacked on `agentic-notes-flow` and will be merged into `main` without a pull request, once the notes workflow is settled. The design decisions are recorded in [D4](decisions.md#d4).*
+*Status: planned 2026-12-04 from Michal's outline and an agent review; Phases 1–3 implemented, and reviewed by Michal on 2026-12-05. The branch `problem-editor` was merged into `main` without a pull request (`dd1235a`). The design decisions are recorded in [D4](decisions.md#d4).*
 
 ## Outline
 
@@ -143,6 +143,6 @@ Agreed by Michal on 2026-12-04 and recorded in [D4](decisions.md#d4):
 
 - Syntax highlighting, using CodeMirror instead of textareas.
 - `let` bindings in the syntax, since printing `vcApproxSinLE` repeats its shared subexpression.
-- Saving and loading problems as files or in browser storage.
-- Removing unused nodes and boxes from the server's stores, with [#6](https://github.com/michalkonecny/LPPaver2/issues/6).
+- Saving and loading problems as files or in browser storage. Exporting the validated problem to an SMT file is [#15](https://github.com/michalkonecny/LPPaver2/issues/15).
+- Removing unused nodes and boxes from the server's stores, with [#13](https://github.com/michalkonecny/LPPaver2/issues/13), which was split from [#6](https://github.com/michalkonecny/LPPaver2/issues/6).
 - Warnings about domain problems, such as `sqrt` of a possibly negative expression.

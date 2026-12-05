@@ -64,8 +64,13 @@ Pinned in [stack.yaml](../stack.yaml):
 
 Current and upcoming work are tracked as issues in the GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3); this section and the next give the context and link to them (see [notes-workflow.md](notes-workflow.md#github-project)).
 
+- Nothing is in progress; the next piece of work is to be chosen from the backlog below ([F2](follow-up-register.md#needs-decision)).
+
+Recently finished, from December 2026 (see [CHANGELOG.md](../CHANGELOG.md#2026-12)):
+
+- Managing solver runs in the frontend: listing the runs of the session and switching between them, but not during a run, and asking before the tab is closed or reloaded ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)): plan in [run-manager.md](run-manager.md), design decision [D5](decisions.md#d5).
 - Keeping project management and notes in the repo, with guidance for agents ([#11](https://github.com/michalkonecny/LPPaver2/issues/11)): [notes-workflow.md](notes-workflow.md), [AGENTS.md](../AGENTS.md).
-- A problem and formula editor in the frontend ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)): plan in [problem-editor.md](problem-editor.md), design decision [D4](decisions.md#d4). Implemented and reviewed on the branch `problem-editor`; it will be merged after `agentic-notes-flow`, on which it is stacked.
+- A problem and formula editor in the frontend ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)): [problem-editor.md](problem-editor.md), design decision [D4](decisions.md#d4).
 
 Recently finished, from November 2026 (see [CHANGELOG.md](../CHANGELOG.md#2026-11)):
 
@@ -78,6 +83,8 @@ The backlog of the GitHub project. *The order is not yet decided (see [F2](follo
 
 - Benchmark problems, and a way to run them and report the results ([#4](https://github.com/michalkonecny/LPPaver2/issues/4)).
 - A paper or technical report on LPPaver2 ([#5](https://github.com/michalkonecny/LPPaver2/issues/5)), written in the private repo [michalkonecny/lppaver-paper](https://github.com/michalkonecny/lppaver-paper); its open questions are in [F3](follow-up-register.md#needs-decision).
-- Managing solver runs in the frontend: listing, selecting and removing past runs, and showing their memory use ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)).
+- Removing past runs to save memory, and showing the memory use of each run ([#13](https://github.com/michalkonecny/LPPaver2/issues/13)), split from #6: draft design in [run-memory.md](run-memory.md).
+- Aborting a long run with a *Stop* button: each solver thread stops when it has finished its current step ([#14](https://github.com/michalkonecny/LPPaver2/issues/14)).
 - Easy installation and deployment: a Docker image and user documentation ([#7](https://github.com/michalkonecny/LPPaver2/issues/7)).
 - Importing compatible SMT problems ([#9](https://github.com/michalkonecny/LPPaver2/issues/9)).
+- Exporting the current validated problem to an SMT file ([#15](https://github.com/michalkonecny/LPPaver2/issues/15)).

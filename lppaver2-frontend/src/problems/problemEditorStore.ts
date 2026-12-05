@@ -48,7 +48,12 @@ export const useProblemEditorStore = defineStore('problemEditor', () => {
       && (boxText.value.trim() !== '' || formulaText.value.trim() !== ''),
   );
 
-  const canUseProblem = computed(() => status.value === 'valid' && name.value.trim() !== '');
+  /** whether a run is underway; then the problem cannot be used, since that would switch the view away from the run */
+  const isRunUnderway = computed(() => proverStore.isRunUnderway);
+
+  const canUseProblem = computed(
+    () => status.value === 'valid' && name.value.trim() !== '' && !isRunUnderway.value,
+  );
 
   function open() {
     isOpen.value = true;
@@ -113,6 +118,7 @@ export const useProblemEditorStore = defineStore('problemEditor', () => {
     status,
     hasUnsavedEdits,
     canUseProblem,
+    isRunUnderway,
     open,
     close,
     loadExample,

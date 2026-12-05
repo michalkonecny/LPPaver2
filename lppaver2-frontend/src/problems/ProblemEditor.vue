@@ -19,6 +19,7 @@
     pendingValidationId,
     status,
     canUseProblem,
+    isRunUnderway,
   } = storeToRefs(editorStore);
 
   const dialog = ref<HTMLElement | null>(null);
@@ -82,6 +83,12 @@
   );
 
   const previewWidthLimit = computed(() => Math.round(window.innerWidth / 25));
+
+  const useProblemTitle = computed(() => {
+    if (canUseProblem.value) return '';
+    if (isRunUnderway.value) return 'Wait for the run to finish';
+    return 'Validate the texts first';
+  });
 
   function plural(n: number, word: string): string {
     return `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -223,7 +230,7 @@
               type="button"
               class="btn btn-primary"
               :disabled="!canUseProblem"
-              :title="canUseProblem ? '' : 'Validate the texts first'"
+              :title="useProblemTitle"
               @click="editorStore.useProblem()"
             >
               Use problem

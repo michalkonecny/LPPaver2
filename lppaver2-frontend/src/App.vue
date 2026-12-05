@@ -5,15 +5,19 @@
   import { useStepsStore } from './steps/stepsStore';
   import { useProverStore } from './proverLink/proverStore.ts';
   import { type FormOrExprHash } from './formulas/forms';
+  import { useProblemEditorStore } from './problems/problemEditorStore';
+  import { confirmLeaving } from './runs/leaving';
   import Paving2D from './paving2D/Paving2D.vue';
   import StepTree from './steps/StepTree.vue';
   import ProblemView from './ProblemView.vue';
   import FormExprPlot from './formulaExpPlot/FormExprPlot.vue';
   import Params from './Params.vue';
   import ProblemEditor from './problems/ProblemEditor.vue';
+  import RunList from './runs/RunList.vue';
 
   const stepStore = useStepsStore();
   const proverStore = useProverStore();
+  const problemEditorStore = useProblemEditorStore();
   const { focusedProblem, focusedProblemSubFormExpr, focusedExprValues } = storeToRefs(stepStore);
 
   const focusedScopeH = computed(() => focusedProblem.value?.scope ?? null);
@@ -47,16 +51,27 @@
     );
   }
 
+  // Closing or reloading the page drops the session's runs, on the server too, and the editor's texts,
+  // so the browser asks first when there is something to lose.
+  function onBeforeUnload(event: BeforeUnloadEvent) {
+    confirmLeaving(event, {
+      runCount: Object.keys(proverStore.runs).length,
+      hasUnsavedEdits: problemEditorStore.hasUnsavedEdits,
+    });
+  }
+
   let headerObserver: ResizeObserver | null = null;
   onMounted(() => {
     updateRowHeight();
     window.addEventListener('resize', updateRowHeight);
     headerObserver = new ResizeObserver(updateRowHeight);
     if (headerEl.value) headerObserver.observe(headerEl.value);
+    window.addEventListener('beforeunload', onBeforeUnload);
   });
   onBeforeUnmount(() => {
     window.removeEventListener('resize', updateRowHeight);
     headerObserver?.disconnect();
+    window.removeEventListener('beforeunload', onBeforeUnload);
   });
   const stepTreeLayout = reactive<LayoutItem>({
     i: 'stepTree',
@@ -175,6 +190,7 @@
       </GridItem>
     </GridLayout>
   </div>
-  <!-- outside the grid, whose CSS transforms would confine the modal to a grid cell -->
+  <!-- outside the grid, whose CSS transforms would confine the modals to a grid cell -->
   <ProblemEditor />
+  <RunList />
 </template>
