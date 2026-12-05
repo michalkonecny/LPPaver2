@@ -34,6 +34,20 @@
     return `${seconds.toFixed(2)} s`;
   }
 
+  /** the status of a run that has not failed, as one text with its timing so far,
+   *  eg "Run finished in 0.02 s (CPU 0.02 s)" */
+  const runProgressText = computed(() => {
+    const status = currentRunStatus.value;
+    if (!status || status === 'SolverFailed') return null;
+    const finished = status === 'SolverFinished';
+    const text = finished ? 'Run finished' : 'Run in progress...';
+    const timing = currentRunTiming.value;
+    if (!timing) return text;
+    const wall = formatSeconds(timing.wallSeconds);
+    const cpu = formatSeconds(timing.cpuSeconds);
+    return `${text} ${finished ? 'in' : 'after'} ${wall} (CPU ${cpu})`;
+  });
+
   const canStartRun = computed(
     () => currentProblem.value !== null && currentRunStatus.value !== 'SolverRunning',
   );
@@ -236,13 +250,6 @@
     <span v-if="!currentRunStatus" class="text-body-secondary">{{
       currentProblem ? 'Not run yet' : 'Choose a problem with the Problem… button'
     }}</span>
-    <span v-else-if="currentRunStatus === 'RequestSent'" class="text-nowrap"
-      >Run in progress...</span
-    >
-    <span v-else-if="currentRunStatus === 'SolverRunning'" class="text-nowrap"
-      >Run in progress...</span
-    >
-    <span v-else-if="currentRunStatus === 'SolverFinished'" class="text-nowrap">Run finished</span>
     <span
       v-else-if="currentRunStatus === 'SolverFailed'"
       class="text-danger text-truncate"
@@ -250,14 +257,15 @@
       >Run failed: {{ currentRunInfo?.failure }}</span
     >
     <span
-      v-if="currentRunTiming && currentRunStatus !== 'SolverFailed'"
+      v-else
       class="text-nowrap"
-      title="Wall clock time and CPU time of the prover process summed over all its threads"
+      :title="
+        currentRunTiming
+          ? 'Wall clock time and CPU time of the prover process summed over all its threads'
+          : undefined
+      "
+      >{{ runProgressText }}</span
     >
-      {{ currentRunStatus === 'SolverFinished' ? 'in' : 'after' }}
-      {{ formatSeconds(currentRunTiming.wallSeconds) }} (CPU
-      {{ formatSeconds(currentRunTiming.cpuSeconds) }})
-    </span>
     <template v-if="shownStats && currentRunStatus !== 'SolverFailed'">
       <span v-if="currentRunSendsSteps" class="text-nowrap ms-2">{{ numberOfSteps }} step(s)</span>
       <span

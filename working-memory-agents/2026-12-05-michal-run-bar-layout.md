@@ -16,6 +16,8 @@ Causes found (screenshots at 1920×1080, 1700×900 and 1400×850 with `circleEps
 - [App.vue](../lppaver2-frontend/src/App.vue): the run bar is a `<header>` above the `GridLayout`, as tall as its content, with the grid items' side margin. The panels keep their layout, moved up one row, in 7 rows that share the rest of the window height: `updateRowHeight` measures the grid's top and the bottom padding of `#app`, and runs on mount, on window resize and, through a `ResizeObserver`, when the header changes height (eg when it wraps or a problem with more parameters is chosen).
 - [Params.vue](../lppaver2-frontend/src/Params.vue): small text and controls; two wrapping groups, the problem with its parameters (side by side), and the solver settings with *Show steps* and *Run*, which grows to fill its row so that *Run* stays at the right. Labels do not break; number inputs have fixed widths (5 em, *Threads* 4 em). The run status has its own line with a minimum height, says "Choose a problem…" or "Not run yet" when there is nothing to show, truncates a long failure message with the full text in a tooltip, and hides the step statistics of a failed run.
 
+Michal then found the gap between "Run finished" and "in" too wide: it was the flex gap between two spans. The status is now one text, `runProgressText` in Params.vue, eg "Run finished in 0.02 s (CPU 0.02 s)", with the timing's tooltip on the whole text. The other items of the status line are still separate spans, so the line's `textContent` (and the driver's `text` output) runs them together, eg "(CPU 0.02 s)123 step(s)"; on screen the gaps are there.
+
 A first version kept *Run* in a group of its own; with three parameters at 1700 px it wrapped to a row by itself, so it was merged with the settings.
 
 ## Verification
@@ -27,4 +29,3 @@ A first version kept *Run* in a group of its own; with three parameters at 1700 
 ## Open Threads
 
 - Committed on `ui-header-layout`; to be merged after `problem-editor`, on which it is stacked.
-- The status line's spans have no whitespace between them, so their `textContent` (and the driver's `text` output) reads "Run finishedin 0.01 s"; on screen the gap is there.
