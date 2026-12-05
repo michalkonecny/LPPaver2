@@ -2,7 +2,7 @@
 
 Plan for issue [#8](https://github.com/michalkonecny/LPPaver2/issues/8): a frontend editor for problems (box and formula), replacing the example-problem dropdown.
 
-*Status: plan, 2026-12-04, from Michal's outline and an agent review. The design decisions are recorded in [D4](decisions.md#d4).*
+*Status: planned 2026-12-04 from Michal's outline and an agent review; Phases 1–3 implemented, and reviewed by Michal on 2026-12-05. The branch `problem-editor` is stacked on `agentic-notes-flow` and will be merged into `main` without a pull request, once the notes workflow is settled. The design decisions are recorded in [D4](decisions.md#d4).*
 
 ## Outline
 

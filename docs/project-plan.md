@@ -65,7 +65,7 @@ Pinned in [stack.yaml](../stack.yaml):
 Current and upcoming work are tracked as issues in the GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3); this section and the next give the context and link to them (see [notes-workflow.md](notes-workflow.md#github-project)).
 
 - Keeping project management and notes in the repo, with guidance for agents ([#11](https://github.com/michalkonecny/LPPaver2/issues/11)): [notes-workflow.md](notes-workflow.md), [AGENTS.md](../AGENTS.md).
-- A problem and formula editor in the frontend ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)): plan in [problem-editor.md](problem-editor.md), design decision [D4](decisions.md#d4).
+- A problem and formula editor in the frontend ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)): plan in [problem-editor.md](problem-editor.md), design decision [D4](decisions.md#d4). Implemented and reviewed on the branch `problem-editor`; it will be merged after `agentic-notes-flow`, on which it is stacked.
 
 Recently finished, from November 2026 (see [CHANGELOG.md](../CHANGELOG.md#2026-11)):
 

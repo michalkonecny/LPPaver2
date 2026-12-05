@@ -84,6 +84,7 @@ Agents keep the project in sync with the repo (see [AGENTS.md](../AGENTS.md#who-
 
 - When work on an issue starts, its status becomes *In progress*; when its pull request is open, *In review*.
 - A pull request that completes an issue says `Closes #<n>`, so that merging it closes the issue and moves it to *Done*.
+- A branch merged without a pull request puts `Closes #<n>` in its merge commit's message, which closes the issue when the commit reaches `main`; otherwise the issue is closed by hand.
 - The current and upcoming work in [project-plan.md](project-plan.md) lists the same issues as the project's *In progress* and *Backlog* items.
 - New issues are created by Michal or Junaid, or by an agent when asked to.
 

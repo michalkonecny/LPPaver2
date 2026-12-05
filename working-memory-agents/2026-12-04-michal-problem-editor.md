@@ -53,7 +53,7 @@ At Michal's request (`/run-skill-generator`): [.claude/skills/run-lppaver2/](../
 ## Open Threads
 
 - Michal agreed to P1–P4 and P6 as recommended. For P5 he chose to identify a run's problem by its hashes rather than keep a problem registry on the server. These choices are recorded in [D4](../docs/decisions.md#d4), and the plan was updated: copy out only the reachable nodes for a run, check for hash collisions on validation, and report an unknown hash as a run error.
-- The plan's phases are done. What remains for #8 is review and merging, with `Closes #8` in the pull request. The plan's *Later* list has possible follow-ups.
+- The plan's phases are done, and Michal reviewed the branch on 2026-12-05. There will be no pull request: `problem-editor` is stacked on `agentic-notes-flow`, and Michal will merge it into `main` once he is happy with the notes workflow. Without a pull request, the merge does not close #8 by itself: put `Closes #8` in the merge commit's message (GitHub closes the issue when that commit reaches `main`) or close it by hand. The plan's *Later* list has possible follow-ups.
 - Drafts in the editor are lost on a page reload; saving them in browser storage is on the *Later* list.
 - The box text cannot express the outward rounding of `mkBox`: `x in [0, 0.1]` gives a box slightly wider than `[0, 0.1]`, as the DSL does. This is existing behaviour, but it means that printing a box made from non-dyadic bounds does not read back to the same hash (see [problem-editor.md](../docs/problem-editor.md#library)).
 - Syntax errors: megaparsec stops at the first one in each text. Error recovery, to report several, could come later if wanted.
