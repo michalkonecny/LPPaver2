@@ -63,7 +63,7 @@ EOF
 
 Screenshots go to `/tmp/lppaver2-shots/` (set `SHOTS` to change it); look at them.
 The driver prints each command and `ERROR: ...` for a failed one. With piped commands it stops at the first failure and saves `error.png`; at a terminal it carries on. It exits with 1 if a command failed.
-Run `echo help | node .claude/skills/run-lppaver2/driver.mjs` for all its commands: `nav`, `wait`, `gone`, `click`, `fill`, `select`, `press`, `text`, `value`, `count`, `eval`, `shot`, `console`, `sleep`.
+Run `echo help | node .claude/skills/run-lppaver2/driver.mjs` for all its commands: `nav`, `reload`, `wait`, `gone`, `click`, `fill`, `select`, `press`, `text`, `value`, `count`, `eval`, `shot`, `console`, `sleep`.
 Selectors are Playwright's: CSS, `text=...`, `button:has-text("...")` (a case-insensitive substring). In `fill` and `select`, the selector ends at the first space outside quotes and brackets.
 For step-by-step work, run the driver under tmux and `send-keys` one command at a time.
 
@@ -139,7 +139,7 @@ stack build --test --no-run-tests && stack exec -- $(stack path --dist-dir)/buil
 - **`--ghci-options` apply to every module.** Passing `-XNoRebindableSyntax` (or `-XImplicitPrelude`) to `stack ghci LPPaver2:lib` breaks loading the library itself (errors in `Eval.hs`). For code written in ordinary Haskell, use the `runghc` script above instead.
 - **A stale test binary.** Running the test binary directly after a build that failed runs the old binary, so a `-m` pattern for a new spec matches `0 examples`. Use `&&` after the build, as above.
 - **The step tree is made of tables.** A selector such as `tbody tr` also matches the step tree's rows; scope selectors for a modal's table with `.modal`, eg `.modal tbody tr`. The run list's rows carry `data-run-seq`, eg `click [data-run-seq="1"] button` shows run #1.
-- **Confirm dialogs.** Loading an example over edited texts asks for confirmation; the driver accepts every dialog and prints `dialog accepted: ...`.
+- **Dialogs.** Loading an example over edited texts asks for confirmation, and leaving the page asks when there are runs or unused edits. The driver accepts every dialog and prints `dialog accepted (<type>): <message>`; a `beforeunload` dialog has an empty message. The driver's `reload` shows it, but Chrome asks only after the page has had a click, so click something (eg `click header`) before checking that a reload does *not* ask.
 
 ## Troubleshooting
 

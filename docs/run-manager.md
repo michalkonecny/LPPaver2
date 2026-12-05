@@ -8,7 +8,7 @@ Plan for issue [#6](https://github.com/michalkonecny/LPPaver2/issues/6): listing
 
 Removing runs and showing their memory use were split off into [#13](https://github.com/michalkonecny/LPPaver2/issues/13), planned in [run-memory.md](run-memory.md). Aborting a run is a separate issue, [#14](https://github.com/michalkonecny/LPPaver2/issues/14).
 
-*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05.*
+*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05. Phase 2 is implemented and committed.*
 
 ## Findings from the Current Code
 
@@ -63,6 +63,8 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 - A `beforeunload` handler, registered in [App.vue](../lppaver2-frontend/src/App.vue) when it is mounted, calls `event.preventDefault()` (and sets `returnValue` for older browsers) when there is something to lose ([R8](#decisions)). The browser then asks, in its own words, whether to leave the page.
 - Whether there is something to lose is a small function of the stores, so that it can be unit-tested.
 
+*As implemented:* `hasSomethingToLose` and `confirmLeaving` in [leaving.ts](../lppaver2-frontend/src/runs/leaving.ts). There is something to lose when the session has a run, or when the problem editor's `hasUnsavedEdits` is true, that is when its texts differ from the example or problem last loaded or used and are not empty. Choosing an example and using it, without a run, does not ask.
+
 ## Tests
 
 - **Frontend unit tests**: the settings summary, the ordering of the list, `isRunUnderway`, `showRun` refusing to switch during a run, and the condition for the leaving confirmation.
@@ -76,8 +78,8 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 ## Phases
 
 1. **Recording runs and the run list**: `settings`, `seq` and `startedAt`, the modal with *Show*, the status line, and the rules for switching during a run. *Implemented on 2026-12-05.*
-1. **Confirmation on leaving.** Small and independent; it could also go first.
-1. **Notes**: [CHANGELOG.md](../CHANGELOG.md); the decision entry [D5](decisions.md#d5) is done.
+1. **Confirmation on leaving.** Small and independent; it could also go first. *Implemented on 2026-12-05.*
+1. **Notes**: [CHANGELOG.md](../CHANGELOG.md), kept up to date with each phase; the decision entry [D5](decisions.md#d5) is done. When the branch is merged, #6 moves to *Recently finished* in the [project plan](project-plan.md).
 
 ## Decisions
 

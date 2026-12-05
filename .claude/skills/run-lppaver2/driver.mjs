@@ -13,7 +13,7 @@
 // chromium-browser on PATH), SHOTS (screenshot folder, default /tmp/lppaver2-shots).
 // When commands are piped in (a heredoc), the first failure saves <SHOTS>/error.png and stops the driver;
 // at a terminal (eg under tmux) it carries on. Exits with 1 if a command failed.
-// Confirm dialogs are accepted and logged.
+// Dialogs (confirm, beforeunload) are accepted and logged with their type.
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -21,6 +21,7 @@ import { chromium } from 'playwright-core';
 
 const HELP = `commands:
   nav <url>                 open a page
+  reload                    reload the page
   wait <selector> [ms]      wait until visible (default 30000 ms)
   gone <selector> [ms]      wait until removed or hidden
   click <selector>          click
@@ -64,7 +65,7 @@ const consoleErrors = [];
 page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
 page.on('dialog', async (d) => {
-  console.log(`dialog accepted: ${d.message()}`);
+  console.log(`dialog accepted (${d.type()}): ${d.message()}`);
   await d.accept();
 });
 
@@ -95,6 +96,7 @@ function selectorAndTimeout(text) {
 
 const commands = {
   nav: async (url) => void (await page.goto(url)),
+  reload: async () => void (await page.reload()),
   wait: async (rest) => {
     const [sel, ms] = selectorAndTimeout(rest);
     await page.locator(sel).first().waitFor({ timeout: ms });

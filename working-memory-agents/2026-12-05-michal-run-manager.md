@@ -41,15 +41,23 @@ At Michal's request, after the plan was committed (`0e8acbc`, `1c7c07d`):
 - First attempt at `resetView` chose by the number of steps; a new run with steps has none yet, so it would have got the problem preview as its root, whose box lacks the parameter values, and the watcher keeps a root once set. It now chooses by the run's settings and status.
 - Added a gotcha to the run-lppaver2 skill: `tbody tr` also matches the step tree.
 
+### Phase 2: Confirmation on Leaving
+
+At Michal's request, after phase 1 was committed (`493400c`); Michal had tried phase 1 in the browser:
+
+- New [leaving.ts](../lppaver2-frontend/src/runs/leaving.ts): `hasSomethingToLose` (a run, or the problem editor's `hasUnsavedEdits`) and `confirmLeaving`, which calls `preventDefault` and sets `returnValue`; with its tests. [App.vue](../lppaver2-frontend/src/App.vue) registers a `beforeunload` handler on mount and removes it on unmount.
+- The run-lppaver2 driver has a `reload` command and logs each dialog's type, so that a `beforeunload` prompt shows as `dialog accepted (beforeunload): `.
+
 ## Verification
 
 - Plan: none needed, only notes changed. The plan's claims about the code were checked by reading it.
 - Phase 1: `npm run typecheck`, `npm run test:unit -- --run` (27 tests, 13 new) and `npx prettier --check src` pass. In the browser, with the run-lppaver2 driver against Michal's own server (left running) and a Vite server started and stopped for the check, with screenshots checked by eye: *Runs (0)* disabled on a fresh page; three runs of circleEps (with steps; without steps; eps 0.2 and 2 threads) listed newest first with their settings, steps ("no steps" for #2) and percentages; *Show* on #1 and #2 switches the step tree, paving and status line, and #2 shows its problem; during a run, *Run*, *Show* (tooltip "Wait for the run to finish") and *Use problem* (same tooltip) are disabled. With ellipse as the run bar's problem, showing the circleEps run #1 gives "#1 circleEps (eps = 0.1)", and focusing one of its steps fetched its evaluation info. No console errors except the known favicon 404. circleEps is decided by linear pruning, so a smaller max box size did not lengthen the run; the checks during the run ran while the status was still *Running*, in the half second before the publisher reported the end.
+- Phase 2: `npm run typecheck`, `npm run test:unit -- --run` (31 tests, 4 new) and `npx prettier --check src` pass. In the browser, with the driver against Michal's server and a Vite server started and stopped for the check: a reload after choosing and using circleEps, without a run, did not ask; after a run it asked (`dialog accepted (beforeunload)`), and the reloaded page had *Runs (0)*; after editing the formula text without using it, it asked; on the reloaded page, after a click, it did not ask. No console errors except the favicon 404.
 
 ## Open Threads
 
-- Michal agreed to the recommendations for R1, R2, R4, R8 and R9; with R3 and the scope, they are recorded in [D5](../docs/decisions.md#d5). Phase 1 is implemented, tried by Michal and committed; phase 2, the confirmation on leaving, is next.
+- Michal agreed to the recommendations for R1, R2, R4, R8 and R9; with R3 and the scope, they are recorded in [D5](../docs/decisions.md#d5). Phase 1 is implemented, tried by Michal and committed. Phase 2, the confirmation on leaving, is implemented and committed; with it, #6 is complete apart from merging the branch.
 - R5 and R6 in [run-memory.md](../docs/run-memory.md#decisions-needed) wait until #13 is taken up. R5 adds `-T` to the server's RTS options, on the line recorded in [D3](../docs/decisions.md#d3).
 - Michal created [#14](https://github.com/michalkonecny/LPPaver2/issues/14), *Abort a long run*, in the backlog. It is linked from the notes; [run-memory.md](../docs/run-memory.md) has a note on how it could work, since #13 depends on it for removing a running run.
-- The plan is committed on `run-manager`, not pushed; phase 1 is committed too, not pushed.
+- The plan and both phases are committed on `run-manager`, not pushed.
 - `isRunUnderway` counts `RequestSent` as underway. If the server never answers a run request, for example because it went down, *Run* and switching stay disabled until the page is reloaded. Aborting a run ([#14](https://github.com/michalkonecny/LPPaver2/issues/14)) may want to handle this case too.
