@@ -8,7 +8,7 @@ Plan for issue [#6](https://github.com/michalkonecny/LPPaver2/issues/6): listing
 
 Removing runs and showing their memory use were split off into [#13](https://github.com/michalkonecny/LPPaver2/issues/13), planned in [run-memory.md](run-memory.md). Aborting a run is a separate issue, [#14](https://github.com/michalkonecny/LPPaver2/issues/14).
 
-*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05. Phase 2 is implemented and committed.*
+*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05. Phase 2 is implemented and committed. Merged into `main` on 2026-12-05.*
 
 ## Findings from the Current Code
 

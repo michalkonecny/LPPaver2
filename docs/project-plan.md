@@ -64,10 +64,11 @@ Pinned in [stack.yaml](../stack.yaml):
 
 Current and upcoming work are tracked as issues in the GitHub project [LPPaver2 development](https://github.com/users/michalkonecny/projects/3); this section and the next give the context and link to them (see [notes-workflow.md](notes-workflow.md#github-project)).
 
-- Managing solver runs in the frontend: listing the runs of the session and switching between them, but not during a run, and asking before the tab is closed or reloaded ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)): plan in [run-manager.md](run-manager.md), design decision [D5](decisions.md#d5).
+- Nothing is in progress; the next piece of work is to be chosen from the backlog below ([F2](follow-up-register.md#needs-decision)).
 
 Recently finished, from December 2026 (see [CHANGELOG.md](../CHANGELOG.md#2026-12)):
 
+- Managing solver runs in the frontend: listing the runs of the session and switching between them, but not during a run, and asking before the tab is closed or reloaded ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)): plan in [run-manager.md](run-manager.md), design decision [D5](decisions.md#d5).
 - Keeping project management and notes in the repo, with guidance for agents ([#11](https://github.com/michalkonecny/LPPaver2/issues/11)): [notes-workflow.md](notes-workflow.md), [AGENTS.md](../AGENTS.md).
 - A problem and formula editor in the frontend ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)): [problem-editor.md](problem-editor.md), design decision [D4](decisions.md#d4).
 
