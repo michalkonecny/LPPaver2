@@ -34,6 +34,20 @@
     return `${seconds.toFixed(2)} s`;
   }
 
+  /** the status of a run that has not failed, as one text with its timing so far,
+   *  eg "Run finished in 0.02 s (CPU 0.02 s)" */
+  const runProgressText = computed(() => {
+    const status = currentRunStatus.value;
+    if (!status || status === 'SolverFailed') return null;
+    const finished = status === 'SolverFinished';
+    const text = finished ? 'Run finished' : 'Run in progress...';
+    const timing = currentRunTiming.value;
+    if (!timing) return text;
+    const wall = formatSeconds(timing.wallSeconds);
+    const cpu = formatSeconds(timing.cpuSeconds);
+    return `${text} ${finished ? 'in' : 'after'} ${wall} (CPU ${cpu})`;
+  });
+
   const canStartRun = computed(
     () => currentProblem.value !== null && currentRunStatus.value !== 'SolverRunning',
   );
@@ -111,30 +125,31 @@
 </script>
 
 <template>
-  <div class="d-flex align-items-baseline gap-2">
-    <!-- the current problem, chosen in the problem editor -->
-    <div class="mb-2 d-flex align-items-baseline gap-2">
-      <span class="fw-semibold text-nowrap">{{ currentProblem?.name ?? 'No problem' }}</span>
-      <button
-        type="button"
-        class="btn btn-outline-secondary btn-sm text-nowrap"
-        @click="problemEditorStore.open()"
-      >
-        <i class="bi bi-pencil-square me-1"></i>Problem…
-      </button>
-    </div>
-    <!-- parameter inputs -->
-    <div v-if="params.length > 0">
+  <!-- the controls: the problem, then the solver settings and running, each wrapping as a whole
+       when the window is narrow; small text to match the small controls -->
+  <div class="d-flex flex-wrap align-items-center column-gap-4 row-gap-1 small">
+    <!-- the current problem, chosen in the problem editor, and its parameters -->
+    <div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
+      <div class="d-flex align-items-center gap-2">
+        <span class="fw-semibold text-nowrap">{{ currentProblem?.name ?? 'No problem' }}</span>
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm text-nowrap"
+          @click="problemEditorStore.open()"
+        >
+          <i class="bi bi-pencil-square me-1"></i>Problem…
+        </button>
+      </div>
       <div
         v-for="param in params"
         :key="param.spec.paramName"
-        class="d-flex align-items-baseline gap-2"
+        class="d-flex align-items-center gap-1"
       >
-        <label :for="param.spec.paramName" class="form-label">{{ param.spec.paramName }}</label>
+        <label :for="param.spec.paramName" class="text-nowrap">{{ param.spec.paramName }}</label>
         <input
           type="number"
-          class="form-control"
-          style="width: 7em"
+          class="form-control form-control-sm"
+          style="width: 5em"
           :id="param.spec.paramName"
           v-model.number="param.val"
           :min="param.spec.minValue"
@@ -143,101 +158,134 @@
         />
       </div>
     </div>
-    <div class="flex-grow-1">&nbsp;</div>
-    <!-- Choice of arithmetic -->
-    <select class="form-select w-auto" v-model="selectedArithType">
-      <option value="BallArithmetic">MP Interval Arithmetic</option>
-      <option value="AffineArithmetic">MP Affine Arithmetic</option>
-    </select>
-    <div class="form-check">
-      <input
-        class="form-check-input"
-        type="checkbox"
-        id="useLinearPrune"
-        v-model="useLinearPrune"
-      />
-      <label class="form-check-label" for="useLinearPrune">Linear pruning</label>
+    <!-- solver settings and running; growing to fill the row keeps Run at the right -->
+    <div class="d-flex flex-wrap align-items-center column-gap-4 row-gap-1 flex-grow-1">
+      <div class="d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
+        <select
+          class="form-select form-select-sm w-auto"
+          v-model="selectedArithType"
+          aria-label="Arithmetic"
+        >
+          <option value="BallArithmetic">MP Interval Arithmetic</option>
+          <option value="AffineArithmetic">MP Affine Arithmetic</option>
+        </select>
+        <div class="form-check mb-0 text-nowrap">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="useLinearPrune"
+            v-model="useLinearPrune"
+          />
+          <label class="form-check-label" for="useLinearPrune">Linear pruning</label>
+        </div>
+        <div class="form-check mb-0 text-nowrap">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="useSimplexAA"
+            v-model="useSimplexAA"
+            :disabled="!canUseSimplexAA"
+          />
+          <label class="form-check-label" for="useSimplexAA" title="Requires affine arithmetic"
+            >Simplex (AA)</label
+          >
+        </div>
+        <div class="form-check mb-0 text-nowrap">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="useSimplexAD"
+            v-model="useSimplexAD"
+          />
+          <label class="form-check-label" for="useSimplexAD">Simplex (AD)</label>
+        </div>
+        <!-- the max size of a box before giving up on it -->
+        <div class="d-flex align-items-center gap-1">
+          <label for="giveUpAccuracy" class="text-nowrap">Max box size</label>
+          <input
+            type="number"
+            class="form-control form-control-sm"
+            style="width: 5em"
+            id="giveUpAccuracy"
+            v-model.number="giveUpAccuracy"
+            step="0.01"
+          />
+        </div>
+        <!-- the number of solver threads -->
+        <div class="d-flex align-items-center gap-1">
+          <label for="numberOfThreads" class="text-nowrap">Threads</label>
+          <input
+            type="number"
+            class="form-control form-control-sm"
+            style="width: 4em"
+            id="numberOfThreads"
+            v-model.number="numberOfThreads"
+            min="1"
+            max="64"
+            step="1"
+          />
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-3 ms-auto">
+        <div class="form-check mb-0 text-nowrap">
+          <input class="form-check-input" type="checkbox" id="showSteps" v-model="showSteps" />
+          <label
+            class="form-check-label"
+            for="showSteps"
+            title="Without steps, the solver runs faster and only the run status and percentages are shown"
+            >Show steps</label
+          >
+        </div>
+        <button :disabled="!canStartRun" class="btn btn-primary btn-sm px-4" @click="run">
+          Run
+        </button>
+      </div>
     </div>
-    <div class="form-check">
-      <input
-        class="form-check-input"
-        type="checkbox"
-        id="useSimplexAA"
-        v-model="useSimplexAA"
-        :disabled="!canUseSimplexAA"
-      />
-      <label class="form-check-label" for="useSimplexAA" title="Requires affine arithmetic"
-        >Simplex (AA)</label
-      >
-    </div>
-    <div class="form-check">
-      <input class="form-check-input" type="checkbox" id="useSimplexAD" v-model="useSimplexAD" />
-      <label class="form-check-label" for="useSimplexAD">Simplex (AD)</label>
-    </div>
-    <!-- Input max size of box before giving up -->
-    <label for="giveUpAccuracy" class="form-label">Max box size: </label>
-    <input
-      type="number"
-      class="form-control w-auto"
-      id="giveUpAccuracy"
-      v-model.number="giveUpAccuracy"
-      step="0.01"
-    />
-    <!-- Input number of solver threads -->
-    <label for="numberOfThreads" class="form-label">Threads: </label>
-    <input
-      type="number"
-      class="form-control w-auto"
-      id="numberOfThreads"
-      v-model.number="numberOfThreads"
-      min="1"
-      max="64"
-      step="1"
-    />
-    <div class="form-check">
-      <input class="form-check-input" type="checkbox" id="showSteps" v-model="showSteps" />
-      <label
-        class="form-check-label"
-        for="showSteps"
-        title="Without steps, the solver runs faster and only the run status and percentages are shown"
-        >Show steps</label
-      >
-    </div>
-    <!-- run button -->
-    <button :disabled="!canStartRun" class="btn btn-primary" @click="run">Run</button>
   </div>
-  <div class="d-flex align-items-baseline">
-    <div class="mx-2">
-      <span v-if="currentRunStatus === 'RequestSent'">Run in progress...</span>
-      <span v-else-if="currentRunStatus === 'SolverRunning'">Run in progress...</span>
-      <span v-else-if="currentRunStatus === 'SolverFinished'">Run finished</span>
-      <span v-else-if="currentRunStatus === 'SolverFailed'" class="text-danger"
-        >Run failed: {{ currentRunInfo?.failure }}</span
+  <!-- the run status, on a line of its own that keeps its height when there is no run -->
+  <div
+    class="d-flex align-items-center column-gap-2 border-top mt-1 pt-1 small"
+    style="min-height: 1.7rem; min-width: 0"
+  >
+    <span v-if="!currentRunStatus" class="text-body-secondary">{{
+      currentProblem ? 'Not run yet' : 'Choose a problem with the Problem… button'
+    }}</span>
+    <span
+      v-else-if="currentRunStatus === 'SolverFailed'"
+      class="text-danger text-truncate"
+      :title="currentRunInfo?.failure ?? undefined"
+      >Run failed: {{ currentRunInfo?.failure }}</span
+    >
+    <span
+      v-else
+      class="text-nowrap"
+      :title="
+        currentRunTiming
+          ? 'Wall clock time and CPU time of the prover process summed over all its threads'
+          : undefined
+      "
+      >{{ runProgressText }}</span
+    >
+    <template v-if="shownStats && currentRunStatus !== 'SolverFailed'">
+      <span v-if="currentRunSendsSteps" class="text-nowrap ms-2">{{ numberOfSteps }} step(s)</span>
+      <span
+        class="px-2 rounded text-nowrap"
+        :style="{ backgroundColor: getTruthColour('CertainTrue') }"
+        >Inner: {{ shownStats.percentInner.toFixed(2) }}%</span
       >
       <span
-        v-if="currentRunTiming && currentRunStatus !== 'SolverFailed'"
-        class="ms-2"
-        title="Wall clock time and CPU time of the prover process summed over all its threads"
+        class="px-2 rounded text-nowrap"
+        :style="{ backgroundColor: getTruthColour('CertainFalse') }"
+        >Outer: {{ shownStats.percentOuter.toFixed(2) }}%</span
       >
-        {{ currentRunStatus === 'SolverFinished' ? 'in' : 'after' }}
-        {{ formatSeconds(currentRunTiming.wallSeconds) }} (CPU
-        {{ formatSeconds(currentRunTiming.cpuSeconds) }})
-      </span>
-    </div>
-    <div v-if="shownStats" class="d-flex align-items-baseline gap-2">
-      <span v-if="currentRunSendsSteps" class="p-1">{{ numberOfSteps }} step(s)</span>
-      <span class="p-1" :style="{ backgroundColor: getTruthColour('CertainTrue') }"
-        >Inner: {{ shownStats.percentInner.toFixed(2) }}%
-      </span>
-      <span class="p-1" :style="{ backgroundColor: getTruthColour('CertainFalse') }"
-        >Outer: {{ shownStats.percentOuter.toFixed(2) }}%
-      </span>
-      <span class="p-1" :style="{ backgroundColor: getTruthColour('TrueOrFalse') }"
-        >GivenUp: {{ shownStats.percentGivenUp.toFixed(2) }}%
-      </span>
-      <span class="p-1" :style="{ backgroundColor: getStepColour(null) }"
-        >Todo: {{ shownStats.percentTodo.toFixed(2) }}%
-      </span>
-    </div>
+      <span
+        class="px-2 rounded text-nowrap"
+        :style="{ backgroundColor: getTruthColour('TrueOrFalse') }"
+        >GivenUp: {{ shownStats.percentGivenUp.toFixed(2) }}%</span
+      >
+      <span class="px-2 rounded text-nowrap" :style="{ backgroundColor: getStepColour(null) }"
+        >Todo: {{ shownStats.percentTodo.toFixed(2) }}%</span
+      >
+    </template>
   </div>
 </template>
