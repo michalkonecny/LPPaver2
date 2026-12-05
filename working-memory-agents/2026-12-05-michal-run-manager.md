@@ -38,5 +38,5 @@ None needed, only notes changed. The plan's claims about the code were checked b
 
 - Michal agreed to the recommendations for R1, R2, R4, R8 and R9; with R3 and the scope, they are recorded in [D5](../docs/decisions.md#d5). Next: implement the phases of [run-manager.md](../docs/run-manager.md#phases), all frontend only.
 - R5 and R6 in [run-memory.md](../docs/run-memory.md#decisions-needed) wait until #13 is taken up. R5 adds `-T` to the server's RTS options, on the line recorded in [D3](../docs/decisions.md#d3).
-- The issue for aborting runs is to be created by Michal.
+- Michal created [#14](https://github.com/michalkonecny/LPPaver2/issues/14), *Abort a long run*, in the backlog. It is linked from the notes; [run-memory.md](../docs/run-memory.md) has a note on how it could work, since #13 depends on it for removing a running run.
 - The plan is committed on `run-manager`, not pushed.

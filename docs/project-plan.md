@@ -83,5 +83,6 @@ The backlog of the GitHub project. *The order is not yet decided (see [F2](follo
 - Benchmark problems, and a way to run them and report the results ([#4](https://github.com/michalkonecny/LPPaver2/issues/4)).
 - A paper or technical report on LPPaver2 ([#5](https://github.com/michalkonecny/LPPaver2/issues/5)), written in the private repo [michalkonecny/lppaver-paper](https://github.com/michalkonecny/lppaver-paper); its open questions are in [F3](follow-up-register.md#needs-decision).
 - Removing past runs to save memory, and showing the memory use of each run ([#13](https://github.com/michalkonecny/LPPaver2/issues/13)), split from #6: draft design in [run-memory.md](run-memory.md).
+- Aborting a long run with a *Stop* button: each solver thread stops when it has finished its current step ([#14](https://github.com/michalkonecny/LPPaver2/issues/14)).
 - Easy installation and deployment: a Docker image and user documentation ([#7](https://github.com/michalkonecny/LPPaver2/issues/7)).
 - Importing compatible SMT problems ([#9](https://github.com/michalkonecny/LPPaver2/issues/9)).

@@ -6,7 +6,7 @@ Plan for issue [#6](https://github.com/michalkonecny/LPPaver2/issues/6): listing
 - selecting a run to show, but not while a run is underway;
 - a confirmation before the UI's tab or window is closed or reloaded.
 
-Removing runs and showing their memory use were split off into [#13](https://github.com/michalkonecny/LPPaver2/issues/13), planned in [run-memory.md](run-memory.md). Aborting a run will be a separate issue later.
+Removing runs and showing their memory use were split off into [#13](https://github.com/michalkonecny/LPPaver2/issues/13), planned in [run-memory.md](run-memory.md). Aborting a run is a separate issue, [#14](https://github.com/michalkonecny/LPPaver2/issues/14).
 
 *Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Not yet implemented.*
 
@@ -81,7 +81,7 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 
 Decided by Michal on 2026-12-05 and recorded in [D5](decisions.md#d5):
 
-- *Scope.* Removing runs and memory figures moved to [#13](https://github.com/michalkonecny/LPPaver2/issues/13) ([run-memory.md](run-memory.md)); aborting a run will be a separate issue later.
+- *Scope.* Removing runs and memory figures moved to [#13](https://github.com/michalkonecny/LPPaver2/issues/13) ([run-memory.md](run-memory.md)); aborting a run is [#14](https://github.com/michalkonecny/LPPaver2/issues/14).
 - **R1** *Lifetime of runs.* Runs stay per connection: the list covers the current page session and a reload clears it, with the confirmation on leaving as a guard. (Alternative: a server-wide state that survives reloads and serves several tabs. That is a larger change, and it reverses the deliberate behaviour of aborting runs when the client disconnects.)
 - **R2** *Where the list lives.* A modal opened from the status line, like the problem editor, because the grid's seven rows are already full. (Alternatives: a new grid panel, always visible; or a dropdown of runs in the status line.)
 - **R3** *Switching during a run.* It is impossible to switch to another run while a run is underway. Hence only one run can be underway at a time (finding 4).
@@ -91,6 +91,7 @@ Decided by Michal on 2026-12-05 and recorded in [D5](decisions.md#d5):
 
 ## Later
 
+- Once a run can be aborted ([#14](https://github.com/michalkonecny/LPPaver2/issues/14)), the tooltip of the disabled *Show* and *Use problem* buttons can say so: "Wait for the run to finish, or stop it".
 - *Use these settings*, to rerun a run with its problem and settings (R4).
 - Comparing two runs side by side.
 - Keeping runs across reloads, or saving them to files, which could also serve the benchmark reports of [#4](https://github.com/michalkonecny/LPPaver2/issues/4).
