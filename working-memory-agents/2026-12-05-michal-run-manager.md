@@ -1,0 +1,42 @@
+# Run Manager Plan
+
+- Date: 2026-12-05
+- Directed by: Michal
+- Agent: Claude Code, Claude Opus 5.5
+- Branch: `run-manager`, from `main` at `c79595d`
+
+## Goal
+
+Michal: help plan the work for the run manager ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)). The issue asks for a list of completed runs, selecting a run to show, the approximate memory use of each run, and removing past runs to save memory.
+
+## What Was Done
+
+- Read the run flow on both sides: [ServerState.hs](../server/ServerState.hs), [Connection.hs](../server/Connection.hs), [runServer.hs](../server/runServer.hs), [RunSolver.hs](../server/Requests/RunSolver.hs), [FormulaNodes.hs](../server/Requests/FormulaNodes.hs), [EvalInfo.hs](../server/Requests/EvalInfo.hs), [proverStore.ts](../lppaver2-frontend/src/proverLink/proverStore.ts), [stepsStore.ts](../lppaver2-frontend/src/steps/stepsStore.ts) and [Params.vue](../lppaver2-frontend/src/Params.vue).
+- Wrote a first draft of [docs/run-manager.md](../docs/run-manager.md), covering the whole of #6 as it then stood, with decisions R1–R7. It was then narrowed (see below).
+- Kept the notes in sync: [project-plan.md](../docs/project-plan.md) now has #6 under *Current work*, and #8 and #11 under *Recently finished*, as on the GitHub project board. Also updated the index in [docs/README.md](../docs/README.md), added an entry to [CHANGELOG.md](../CHANGELOG.md), and fixed the stale merge status in [problem-editor.md](../docs/problem-editor.md). #6 was already *In progress* on the board.
+
+The findings that most affect the plan:
+
+- The server state is per connection, so runs last only for the page session.
+- Steps add their boxes and nodes to the shared stores, so deleting a run frees little unless the stores are cleaned up.
+- The node subscription sends coalesced differences, so removed nodes must be sent through the subscription too. Otherwise, removing a run and rerunning its problem at once can leave the client without nodes.
+
+### Narrowed Scope
+
+After reading the first draft, Michal asked for these changes:
+
+- Split removal and memory into a new issue. Created [#13](https://github.com/michalkonecny/LPPaver2/issues/13), *Remove past runs and show their memory use*, and added it to the project as *Backlog*. Trimmed #6's checklist to the run list, switching and the leaving confirmation, with a pointer to #13. The removal and memory design moved to [docs/run-memory.md](../docs/run-memory.md), keeping R5 and R6.
+- Make switching impossible while a run is underway (now R3, decided). This also covers *Use problem* in the problem editor, which switches the view; R9 asks how.
+- Leave aborting a run to a future issue, which Michal will create. R7 (*Stop*) was dropped; until runs can be aborted, a running run cannot be removed.
+- Ask for confirmation when the tab or window is closed or reloaded, with a `beforeunload` handler. R8 asks whether always or only when there is something to lose. The driver of the run-lppaver2 skill accepts and logs dialogs, so it can check the prompt.
+
+## Verification
+
+None needed, only notes changed. The plan's claims about the code were checked by reading it. The memory use of a run was not measured; that is the first task of phase 3.
+
+## Open Threads
+
+- Michal agreed to the recommendations for R1, R2, R4, R8 and R9; with R3 and the scope, they are recorded in [D5](../docs/decisions.md#d5). Next: implement the phases of [run-manager.md](../docs/run-manager.md#phases), all frontend only.
+- R5 and R6 in [run-memory.md](../docs/run-memory.md#decisions-needed) wait until #13 is taken up. R5 adds `-T` to the server's RTS options, on the line recorded in [D3](../docs/decisions.md#d3).
+- The issue for aborting runs is to be created by Michal.
+- The plan is committed on `run-manager`, not pushed.

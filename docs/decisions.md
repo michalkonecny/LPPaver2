@@ -10,6 +10,7 @@ Conventions for the notes themselves are not recorded here; they are defined, wi
 - [D2](#d2): Linear pruning uses only exactly linear comparisons (2026-11-13, Michal)
 - [D3](#d3): The server runs without the parallel garbage collector (2026-11-14, Michal)
 - [D4](#d4): Design of the problem editor (2026-12-04, Michal)
+- [D5](#d5): Design of the run manager (2026-12-05, Michal)
 
 ## How to Add a Decision
 
@@ -56,3 +57,12 @@ D1 to D3 were reconstructed by an agent from the changelog on 2026-11-28 and con
 - Why: a single grammar on the server keeps literals exact and the frontend consistent with the solver. Identifying problems by hashes matches how the frontend already refers to problems, and needs no server state beyond the existing stores.
 - Alternatives: a problem registry on the server with problem ids; an SMT-LIB-like syntax; several formula fields per problem.
 - Source: the review of Michal's outline, 2026-12-04, in [working-memory-agents/2026-12-04-michal-problem-editor.md](../working-memory-agents/2026-12-04-michal-problem-editor.md).
+
+## D5
+
+**Design of the run manager.** 2026-12-05, Michal.
+
+- Decision: the run manager ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)) covers listing the runs and switching between them. Removing runs and memory figures are a separate issue ([#13](https://github.com/michalkonecny/LPPaver2/issues/13)), and so will be aborting a run. Runs last for the page session, as now; the page asks for confirmation before it is closed or reloaded, but only when there is a run or an unused edit in the problem editor. The run list is a modal opened from the run status line. Showing a run changes only what is shown, not the run bar. It is impossible to switch runs, or to use a problem from the editor, while a run is underway, so only one run can be underway at a time. Details are R1–R4, R8 and R9 in [run-manager.md](run-manager.md#decisions).
+- Why: a small first step that needs no server or protocol change. Not switching during a run keeps the view on the running run and its timing uninfluenced by another run, since CPU time is measured for the whole server process.
+- Alternatives: runs that survive reloads in a server-wide state; the run list as a grid panel or a dropdown; showing a run also loading its settings into the run bar; switching freely during a run.
+- Source: the review of the plan, 2026-12-05, in [working-memory-agents/2026-12-05-michal-run-manager.md](../working-memory-agents/2026-12-05-michal-run-manager.md).

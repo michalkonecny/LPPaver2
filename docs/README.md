@@ -17,7 +17,9 @@ Index of the project notes. How they are organised and when to update them is de
 
 ## Topic Notes
 
-- [problem-editor.md](problem-editor.md): plan for the problem and formula editor ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)), draft.
+- [problem-editor.md](problem-editor.md): plan for the problem and formula editor ([#8](https://github.com/michalkonecny/LPPaver2/issues/8)), implemented.
+- [run-manager.md](run-manager.md): plan for listing solver runs and switching between them ([#6](https://github.com/michalkonecny/LPPaver2/issues/6)), draft.
+- [run-memory.md](run-memory.md): design for removing runs and showing their memory use ([#13](https://github.com/michalkonecny/LPPaver2/issues/13)), draft.
 
 Planned: pruning, server protocol, benchmarks, dependencies (see [follow-up-register.md](follow-up-register.md#ready-for-an-agent)).
 
