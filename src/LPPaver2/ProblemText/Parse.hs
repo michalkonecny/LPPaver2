@@ -205,8 +205,9 @@ numberRaw = label "number" $ do
     digitsValue = T.foldl' (\acc d -> 10 * acc + toInteger (fromEnum d - fromEnum '0')) 0
     maxExponent = 1000 :: Integer
 
+-- | A minus sign, also the Unicode one, which error messages do not list separately.
 minusSign :: Parser ()
-minusSign = operator ["-", "−"]
+minusSign = label "'-'" $ operator ["-", "−"]
 
 ------------------------------------------------
 -- Expressions

@@ -10,6 +10,7 @@
   import ProblemView from './ProblemView.vue';
   import FormExprPlot from './formulaExpPlot/FormExprPlot.vue';
   import Params from './Params.vue';
+  import ProblemEditor from './problems/ProblemEditor.vue';
 
   const stepStore = useStepsStore();
   const proverStore = useProverStore();
@@ -152,4 +153,6 @@
       </div>
     </GridItem>
   </GridLayout>
+  <!-- outside the grid, whose CSS transforms would confine the modal to a grid cell -->
+  <ProblemEditor />
 </template>

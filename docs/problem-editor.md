@@ -98,32 +98,35 @@ There is no problem registry: a run identifies its problem by the hashes of its 
 
 ### Frontend
 
-- **Run bar** ([Params.vue](../lppaver2-frontend/src/Params.vue)): the dropdown becomes the current problem's name and a *Problem…* button. Parameter values stay in the run bar, because they belong to a run, not to the problem's definition.
-- **`ProblemEditor.vue`**, a Bootstrap 5 modal (`modal-xl`), with visibility controlled by Vue:
-  - a *Load example* dropdown, which asks before replacing unsaved edits, and a name field;
-  - a box textarea and a formula textarea, monospace and resizable, sized to their content;
-  - a *Validate* button. Each field gets a neutral, green (`is-valid`) or red (`is-invalid`) border, with its errors listed below as `line:column message`. Clicking an error selects that range in the textarea;
-  - after a successful validation, a preview of the parsed problem using `FormattedForm` and `BoxVarsShow`, which shows how operator precedence was read;
-  - *Use problem*, enabled only when the latest validation succeeded and the texts have not changed since. It makes the validated problem (hashes, parameter specifications, name and texts) the current problem of the run bar. Any edit resets the colours to neutral;
-  - *Cancel*.
-- **Already done in phase 2**, so that the app keeps working: the protocol types in [proverMessage.ts](../lppaver2-frontend/src/proverLink/proverMessage.ts), runs started by the problem's hashes, and a *Run failed* message with the reason.
-- **Drafts** are kept in a Pinia store, `problemEditorStore`, so that closing and reopening the modal keeps them.
+*Done in phase 3, see [Phases](#phases).*
+
+- **Run bar** ([Params.vue](../lppaver2-frontend/src/Params.vue)): the dropdown became the current problem's name and a *Problem…* button. Parameter values stay in the run bar, because they belong to a run, not to the problem's definition. *Run* is disabled until a problem has been chosen.
+- **[ProblemEditor.vue](../lppaver2-frontend/src/problems/ProblemEditor.vue)**, a Bootstrap 5 modal (`modal-xl`) whose visibility Vue controls. It is mounted in [App.vue](../lppaver2-frontend/src/App.vue) outside the grid, whose CSS transforms would confine it to a grid cell. It has:
+  - a name field and a *Load an example…* dropdown, which asks before replacing unsaved edits;
+  - a box text and a formula text, monospace and resizable, sized to their content, in [ProblemTextField.vue](../lppaver2-frontend/src/problems/ProblemTextField.vue). After a validation of the current texts, each gets a green (`is-valid`) or red (`is-invalid`) border, with its errors and warnings listed below as `line:column message`. Clicking one selects its range in the text;
+  - a one-paragraph summary of the syntax;
+  - *Validate*, also Ctrl+Enter; a status line (validating, changed since validated, the number of errors and warnings, or valid); and, after a successful validation, the problem *as read by the prover*, using `BoxVarsShow` and `FormattedForm`, which shows how operator precedence was read;
+  - *Use problem*, enabled only when the latest validation succeeded and the texts have not changed since. It makes the validated problem (hashes, parameter specifications, name and texts) the current problem of the run bar. Any edit resets the borders to neutral and dims the listed diagnostics;
+  - *Cancel*, the close button and Escape, which close the editor and keep the drafts.
+- **[problemEditorStore.ts](../lppaver2-frontend/src/problems/problemEditorStore.ts)** keeps the drafts, the latest validation and the current problem, so that closing and reopening the editor keeps the drafts. They are lost when the page is reloaded.
+- **[proverStore.ts](../lppaver2-frontend/src/proverLink/proverStore.ts)** gained `validateProblem`, which resolves with the prover's response once the problem's box and nodes are in the store, and `exampleTexts`.
 - **The problem's name** lives only in the frontend, as a label for the run bar and the run list.
-- **When a run fails because the server lacks the problem's nodes**, the frontend says so and offers to validate the stored texts again.
+- **Offsets.** The prover counts characters as code points, textareas as UTF-16 code units; `codePointOffsetToUtf16` in [problemTexts.ts](../lppaver2-frontend/src/problems/problemTexts.ts) converts.
+- **When a run fails because the prover lacks the problem's nodes**, for example after a restart, the run bar says so. Validating the texts again, which the editor still holds, fixes it. An automatic retry was not added.
 
 ### Tests
 
 - Parser: the round trip `parse (print p)` gives the same box hash and formula root hash for every example problem, and for randomly generated expressions (QuickCheck). `0.1` parses to exactly `1/10`. Precedence and associativity: `a - b - c` and `x * 1/3`. Error positions.
 - Checks: each error and warning in `checkProblem`.
 - Stores: `formFromStores` copies out exactly the formula's nodes and fails on a missing one; `unionStoresChecked` reports a different node under a stored hash. The server has no test suite, so its requests are checked end to end by [e2e/problemEditor.mjs](../e2e/problemEditor.mjs), run against a running server.
-- Frontend unit tests: the store marks a validation stale after an edit and ignores a stale response.
+- Frontend unit tests ([problemTexts.spec.ts](../lppaver2-frontend/src/problems/__tests__/problemTexts.spec.ts)): a validation becomes stale after an edit of either text; the status of each field; offset conversion; textarea rows. The editor was also driven in a browser (see the [session note](../working-memory-agents/2026-12-04-michal-problem-editor.md)).
 
 ## Phases
 
 1. Library parser, printer and checks, with tests. Can be merged on its own. *Done on 2026-12-04 (`af6858c`).*
-1. Server: `ValidateProblem`, the collision check, the example texts, and the run request by hashes with its error status. *Done on 2026-12-04, with the frontend changes needed to keep runs working.*
-1. Frontend: protocol types, store, modal and run bar.
-1. Notes: [CHANGELOG.md](../CHANGELOG.md), the server protocol (this overlaps with [F10](follow-up-register.md#ready-for-an-agent)), and a decision entry for the syntax.
+1. Server: `ValidateProblem`, the collision check, the example texts, and the run request by hashes with its error status. *Done on 2026-12-04 (`d26fb75`), with the frontend changes needed to keep runs working.*
+1. Frontend: protocol types, store, modal and run bar. *Done on 2026-12-05.*
+1. Notes: [CHANGELOG.md](../CHANGELOG.md) and the decision entry ([D4](decisions.md#d4)) are done; the server protocol belongs to [F10](follow-up-register.md#ready-for-an-agent).
 
 ## Decisions
 

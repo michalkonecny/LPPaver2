@@ -16,6 +16,8 @@ import {
   type ProverResponse,
   type ProverRequest,
   type RunSolverRequest,
+  type ProblemTexts,
+  type ProblemValidatedResponse,
   sendProverRequest,
 } from './proverMessage';
 import type { Step } from '@/steps/steps';
@@ -42,6 +44,8 @@ export type RunInfo = {
 
 export const useProverStore = defineStore('prover', () => {
   const exampleProblemsList: Ref<Array<[string, ProblemWithParamSpec]>> = ref([]);
+  /** the example problems as the texts of the problem editor, by name */
+  const exampleTexts: Ref<Record<string, ProblemTexts>> = ref({});
   const boxes: Ref<Record<BoxHash, Box>> = ref({});
   const exprs: Ref<Record<ExprHash, ExprF<ExprHash>>> = ref({});
   const forms: Ref<Record<FormHash, FormF<ExprHash, FormHash>>> = ref({});
@@ -52,6 +56,8 @@ export const useProverStore = defineStore('prover', () => {
 
   const exports = {
     exampleProblemsList,
+    exampleTexts,
+    validateProblem,
     boxes,
     exprs,
     forms,
@@ -136,6 +142,29 @@ export const useProverStore = defineStore('prover', () => {
     currentRunId.value = runId;
   }
 
+  // validations that have been sent and not answered yet, by their id
+  const pendingValidations = new Map<string, (response: ProblemValidatedResponse) => void>();
+
+  /**
+   * Ask the prover to read a problem from the texts of the problem editor.
+   * The returned promise resolves with the prover's response, by which time the problem's box and nodes,
+   * if it has no errors, are in this store.
+   */
+  async function validateProblem(
+    validationId: string,
+    boxText: string,
+    formulaText: string,
+  ): Promise<ProblemValidatedResponse> {
+    const ws = await getProverWS();
+    return new Promise((resolve) => {
+      pendingValidations.set(validationId, resolve);
+      sendProverRequest(ws, {
+        tag: 'RequestValidateProblem',
+        contents: { validationId, boxText, formulaText },
+      });
+    });
+  }
+
   function generateRunId(): string {
     // generate a random 12-character alphanumeric string
     return Math.random().toString(36).substring(2, 14);
@@ -189,7 +218,22 @@ export const useProverStore = defineStore('prover', () => {
       switch (message.tag) {
         case 'ResponseExampleProblems': {
           exampleProblemsList.value = message.contents.problems;
+          exampleTexts.value = message.contents.texts ?? {};
           boxes.value = { ...boxes.value, ...message.contents.boxes };
+          break;
+        }
+        case 'ResponseProblemValidated': {
+          const response = message.contents;
+          if (response.result) {
+            boxes.value = { ...boxes.value, ...response.result.boxes };
+            exprs.value = { ...exprs.value, ...response.result.exprs };
+            forms.value = { ...forms.value, ...response.result.forms };
+          }
+          const resolve = pendingValidations.get(response.validationId);
+          if (resolve) {
+            pendingValidations.delete(response.validationId);
+            resolve(response);
+          }
           break;
         }
         case 'ResponseNewFormulaNodes': {
