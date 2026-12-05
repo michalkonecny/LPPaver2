@@ -24,14 +24,23 @@ At Michal's request, after committing the plan (`c225b7d`):
 - [test/LPPaver2/ProblemText/](../test/LPPaver2/ProblemText/): parser tests and round-trip tests, including QuickCheck properties for formulas, numbers and boxes.
 - Moved #8 to *In progress* in the GitHub project, and from *Upcoming* to *Current work* in [project-plan.md](../docs/project-plan.md).
 
+### Phase 2: The Server
+
+At Michal's request, after committing phase 1 (`af6858c`):
+
+- [Stores.hs](../src/LPPaver2/RealConstraints/Stores.hs): `formFromStores` and `unionStoresChecked`, tested in [StoresSpec.hs](../test/LPPaver2/RealConstraints/StoresSpec.hs).
+- Server: [ValidateProblem.hs](../server/Requests/ValidateProblem.hs), `addProblemChecked` in [ServerState.hs](../server/ServerState.hs), the run by hashes and `SolverFailed` in [RunSolver.hs](../server/Requests/RunSolver.hs), the example texts in [ExampleProblems.hs](../server/Requests/ExampleProblems.hs), and `ProblemRef` moved to [ProblemRef.hs](../server/ProblemRef.hs). JSON for the diagnostics is in [Export.hs](../src/LPPaver2/Export.hs).
+- Frontend, only what keeps it working: the protocol types, `startRun` by the problem's hashes, and the *Run failed* message. The editor itself is phase 3.
+
 ## Verification
 
 - Plan: none needed, only notes changed.
+- Phase 2: `stack test` passes, 161 examples, 0 failures. Frontend: `npm run typecheck` and `npm run test:unit -- --run` (5 tests) pass, and Prettier reports no changes. End to end, a Node script, kept at Michal's request as [e2e/problemEditor.mjs](../e2e/problemEditor.mjs), drove a running server over the websocket. All 13 checks passed: the example texts arrive; invalid texts give the expected diagnostics; valid texts give hashes, parameter specifications and nodes, identical to the `circleEps` example's hashes for the same text; a validated problem and an example both run to completion by their hashes; an unknown hash and a missing parameter value each give `SolverFailed` with a readable reason. The frontend in the browser was not tried.
 - Phase 1: `stack test` passes, 156 examples, 0 failures. The three round-trip properties also passed with 2000 cases each (`-m ProblemText.Print -a 2000`). Printing the example problems was checked by eye.
 
 ## Open Threads
 
 - Michal agreed to P1–P4 and P6 as recommended. For P5 he chose to identify a run's problem by its hashes rather than keep a problem registry on the server. These choices are recorded in [D4](../docs/decisions.md#d4), and the plan was updated: copy out only the reachable nodes for a run, check for hash collisions on validation, and report an unknown hash as a run error.
-- Phase 2 (server) is next.
+- Phase 3 (the editor in the frontend) is next.
 - The box text cannot express the outward rounding of `mkBox`: `x in [0, 0.1]` gives a box slightly wider than `[0, 0.1]`, as the DSL does. This is existing behaviour, but it means that printing a box made from non-dyadic bounds does not read back to the same hash (see [problem-editor.md](../docs/problem-editor.md#library)).
 - Syntax errors: megaparsec stops at the first one in each text. Error recovery, to report several, could come later if wanted.

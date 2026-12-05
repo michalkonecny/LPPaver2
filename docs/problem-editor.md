@@ -84,15 +84,17 @@ No new operators: no `^`, `exp` or `log`, since adding them would change what th
 
 ### Server
 
+*Done in phase 2, see [Phases](#phases).*
+
 There is no problem registry: a run identifies its problem by the hashes of its box and formula ([D4](decisions.md#d4)).
 
-- **New request `ValidateProblem`** `{validationId, boxText, formulaText}`. It parses and checks the texts. When there are no errors, it adds the box to the box store and the nodes to the expression and formula stores, all in one `modifyState`.
-- **Collision check.** When adding nodes, the server checks that a node already stored under the same hash is equal to the new one (`ExprF` and `FormF` have `Eq`). If it is not, validation fails with an error, instead of keeping the stored node.
-- **Response `ProblemValidated`** `{validationId, boxDiagnostics, formulaDiagnostics, result}`, following `ProblemTextResult`. `result` is null on failure, and otherwise holds the problem as hashes (`{scope, constraint}`), the parameter specifications, and the new box, expressions and formulas. Sending these with the response avoids waiting for the `KeepGettingFormulaNodes` push. The `validationId` lets the client ignore a stale response.
-- **The box excludes parameters.** As now, the validated box holds only the variables to split. Parameter values are added to it for each run by `substituteParams`.
-- **`RunSolverRequest`** replaces `problemName` with `problem :: {scope, constraint}`, together with the existing `paramValues`. The server builds the run's `LPPProblem` by looking up the box and copying the nodes reachable from the formula's root out of the stores, so that the solver does not carry the whole stores (finding 9). Example problems are run the same way, so `mkParams` no longer needs `exampleProblems`.
-- **An unknown hash is reported, not fatal.** If the box or a node is missing, for example after the server was restarted, the server replies with an error status for the run instead of calling `error`. `SolverRunStatus` gains a failure case with a message.
-- **`GetExampleProblems`** also sends each example's printed box and formula texts, so that the frontend can fill the editor.
+- **New request `RequestValidateProblem`** `{validationId, boxText, formulaText}`, in [ValidateProblem.hs](../server/Requests/ValidateProblem.hs). It reads the texts with `parseProblemText`. When there are no errors, it adds the box to the box store and the nodes to the expression and formula stores, all in one `modifyState`.
+- **Collision check.** `addProblemChecked` in [ServerState.hs](../server/ServerState.hs) adds the nodes with `unionStoresChecked` from [Stores.hs](../src/LPPaver2/RealConstraints/Stores.hs). If a node stored under the same hash differs from the new one, validation fails with an error on the text concerned, instead of keeping the stored node.
+- **Response `ResponseProblemValidated`** `{validationId, boxDiagnostics, formulaDiagnostics, result}`. `result` is null when there are errors, and otherwise holds the problem as hashes (`{scope, constraint}`), the parameter specifications (`paramSpecs`), and the problem's `boxes`, `exprs` and `forms`. Sending these with the response avoids waiting for the `KeepGettingFormulaNodes` push. The `validationId` lets the client ignore a stale response.
+- **The box excludes parameters.** As before, the validated box holds only the variables to split. Parameter values are added to it for each run by `substituteParams`.
+- **`RunSolverRequest`** has `problem :: {scope, constraint}` instead of `problemName`, together with the existing `paramValues`. The server looks up the box and copies the nodes reachable from the formula's root out of its stores with `formFromStores`, so that the solver does not carry the whole stores (finding 9). Example problems are run the same way. `ProblemRef`, the hashes of a problem, moved to [ProblemRef.hs](../server/ProblemRef.hs), shared with `GetEvalInfoRequest`.
+- **A run that cannot start is reported, not fatal.** If the box or a node is missing, for example after the server was restarted, or a variable of the formula has no value, the server sends a `SolverRunStatusUpdate` with the new status `SolverFailed` and the reason in the new field `failure` (null otherwise), and does not start the run.
+- **`ResponseExampleProblems`** has a new field `texts`, with each example's box and formula texts by name, so that the frontend can fill the editor.
 
 ### Frontend
 
@@ -104,6 +106,7 @@ There is no problem registry: a run identifies its problem by the hashes of its 
   - after a successful validation, a preview of the parsed problem using `FormattedForm` and `BoxVarsShow`, which shows how operator precedence was read;
   - *Use problem*, enabled only when the latest validation succeeded and the texts have not changed since. It makes the validated problem (hashes, parameter specifications, name and texts) the current problem of the run bar. Any edit resets the colours to neutral;
   - *Cancel*.
+- **Already done in phase 2**, so that the app keeps working: the protocol types in [proverMessage.ts](../lppaver2-frontend/src/proverLink/proverMessage.ts), runs started by the problem's hashes, and a *Run failed* message with the reason.
 - **Drafts** are kept in a Pinia store, `problemEditorStore`, so that closing and reopening the modal keeps them.
 - **The problem's name** lives only in the frontend, as a label for the run bar and the run list.
 - **When a run fails because the server lacks the problem's nodes**, the frontend says so and offers to validate the stored texts again.
@@ -112,13 +115,13 @@ There is no problem registry: a run identifies its problem by the hashes of its 
 
 - Parser: the round trip `parse (print p)` gives the same box hash and formula root hash for every example problem, and for randomly generated expressions (QuickCheck). `0.1` parses to exactly `1/10`. Precedence and associativity: `a - b - c` and `x * 1/3`. Error positions.
 - Checks: each error and warning in `checkProblem`.
-- Server: validating the same texts twice gives the same hashes; a run of a validated problem works; a run with an unknown hash gets an error status; the reachable-node extraction returns exactly the nodes of the formula; a simulated hash collision makes validation fail.
+- Stores: `formFromStores` copies out exactly the formula's nodes and fails on a missing one; `unionStoresChecked` reports a different node under a stored hash. The server has no test suite, so its requests are checked end to end by [e2e/problemEditor.mjs](../e2e/problemEditor.mjs), run against a running server.
 - Frontend unit tests: the store marks a validation stale after an edit and ignores a stale response.
 
 ## Phases
 
-1. Library parser, printer and checks, with tests. Can be merged on its own. *Done on 2026-12-04, not yet committed.*
-1. Server: `ValidateProblem`, the collision check, the example texts, and the run request by hashes with its error status.
+1. Library parser, printer and checks, with tests. Can be merged on its own. *Done on 2026-12-04 (`af6858c`).*
+1. Server: `ValidateProblem`, the collision check, the example texts, and the run request by hashes with its error status. *Done on 2026-12-04, with the frontend changes needed to keep runs working.*
 1. Frontend: protocol types, store, modal and run bar.
 1. Notes: [CHANGELOG.md](../CHANGELOG.md), the server protocol (this overlaps with [F10](follow-up-register.md#ready-for-an-agent)), and a decision entry for the syntax.
 

@@ -86,8 +86,10 @@
 
     stepsStore.resetSteps();
 
+    if (!selectedProblem.value) return;
     proverStore.startRun(
       selectedProblemName.value,
+      selectedProblem.value.problem,
       paramsObj,
       selectedArithmetic.value,
       {
@@ -211,8 +213,11 @@
       <span v-if="currentRunStatus === 'RequestSent'">Run in progress...</span>
       <span v-else-if="currentRunStatus === 'SolverRunning'">Run in progress...</span>
       <span v-else-if="currentRunStatus === 'SolverFinished'">Run finished</span>
+      <span v-else-if="currentRunStatus === 'SolverFailed'" class="text-danger"
+        >Run failed: {{ currentRunInfo?.failure }}</span
+      >
       <span
-        v-if="currentRunTiming"
+        v-if="currentRunTiming && currentRunStatus !== 'SolverFailed'"
         class="ms-2"
         title="Wall clock time and CPU time of the prover process summed over all its threads"
       >

@@ -22,7 +22,9 @@ import type { Step } from '@/steps/steps';
 
 export type RunInfo = {
   runId: string;
+  /** a label for the problem; the prover identifies it by its hashes */
   problemName: string;
+  problem: Problem;
   paramValues: Record<string, number>;
   status: RunStatus;
   /** how long the run has taken so far, or in total once finished; null until the prover reports it */
@@ -34,6 +36,8 @@ export type RunInfo = {
   stats: PavingStats | null;
   /** evaluation info of progress steps by their problem, only for the steps for which it has been requested */
   evalInfos: Record<ProblemHash, EvalInfo>;
+  /** why the solver did not start, when the status is SolverFailed */
+  failure: string | null;
 };
 
 export const useProverStore = defineStore('prover', () => {
@@ -89,6 +93,7 @@ export const useProverStore = defineStore('prover', () => {
 
   async function startRun(
     problemName: string,
+    problem: Problem,
     paramValues: Record<string, number>,
     arithmetic: Arithmetic,
     pruning: Pick<RunSolverRequest, 'useLinearPrune' | 'useSimplexAA' | 'useSimplexAD'>,
@@ -102,7 +107,7 @@ export const useProverStore = defineStore('prover', () => {
       tag: 'RequestRunSolver',
       contents: {
         runId,
-        problemName,
+        problem: { scope: problem.scope, constraint: problem.constraint },
         paramValues,
         arithmetic,
         ...pruning,
@@ -117,6 +122,7 @@ export const useProverStore = defineStore('prover', () => {
     runs.value[runId] = reactive({
       runId,
       problemName,
+      problem,
       paramValues,
       status: 'RequestSent',
       timing: null,
@@ -124,6 +130,7 @@ export const useProverStore = defineStore('prover', () => {
       steps: [], // TODO: try this out
       stats: null,
       evalInfos: {},
+      failure: null,
     });
 
     currentRunId.value = runId;
@@ -191,10 +198,11 @@ export const useProverStore = defineStore('prover', () => {
           break;
         }
         case 'ResponseSolverRunStatusUpdate': {
-          const { runId, status, timing, newSteps, newBoxes, stats } = message.contents;
+          const { runId, status, timing, newSteps, newBoxes, stats, failure } = message.contents;
           if (runs.value[runId]) {
             runs.value[runId].status = status;
             runs.value[runId].timing = timing;
+            runs.value[runId].failure = failure;
             if (stats) {
               runs.value[runId].stats = stats;
             }

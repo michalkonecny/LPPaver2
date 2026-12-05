@@ -23,6 +23,7 @@ module LPPaver2.ProblemText.Parse
     SourceRange (..),
     Diagnostic (..),
     isError,
+    wholeTextRange,
     ProblemTextResult (..),
     parseProblemText,
     parseBoxText,
@@ -114,6 +115,10 @@ toSourceRange text (start, end) =
       (length before, offset - last (0 : before) + 1)
       where
         before = takeWhile (<= offset) lineStarts
+
+-- | The range of a whole text, for a diagnostic about the text as a whole.
+wholeTextRange :: Text -> SourceRange
+wholeTextRange text = toSourceRange text (0, T.length text)
 
 diagnostic :: Text -> Severity -> Span -> String -> Diagnostic
 diagnostic text severity sp message =

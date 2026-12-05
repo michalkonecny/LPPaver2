@@ -3,6 +3,7 @@ module LPPaver2.RealConstraints
     module LPPaver2.RealConstraints.Form,
     module LPPaver2.RealConstraints.Boxes,
     module LPPaver2.RealConstraints.EvalArith,
+    module LPPaver2.RealConstraints.Stores,
   )
 where
 
@@ -10,6 +11,7 @@ import LPPaver2.RealConstraints.Boxes
 import LPPaver2.RealConstraints.Expr
 import LPPaver2.RealConstraints.Form
 import LPPaver2.RealConstraints.EvalArith
+import LPPaver2.RealConstraints.Stores
 import LPPaver2.RealConstraints.EvalArithmetic.MPBall ()
 import LPPaver2.RealConstraints.EvalArithmetic.AffArith ()
 

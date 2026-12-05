@@ -39,6 +39,7 @@ library
       LPPaver2.RealConstraints.EvalArithmetic.MPBall
       LPPaver2.RealConstraints.Expr
       LPPaver2.RealConstraints.Form
+      LPPaver2.RealConstraints.Stores
       LPPaver2.SimplexPrune
   other-modules:
       LPPaver2.Linearisation
@@ -79,12 +80,14 @@ executable lppaver2-server
   main-is: runServer.hs
   other-modules:
       Connection
+      ProblemRef
       RequestHandler
       Requests
       Requests.EvalInfo
       Requests.ExampleProblems
       Requests.FormulaNodes
       Requests.RunSolver
+      Requests.ValidateProblem
       ServerState
       Paths_LPPaver2
   autogen-modules:
@@ -134,6 +137,7 @@ test-suite LPPaver2-test
       LPPaver2.RealConstraints.BoxesSpec
       LPPaver2.RealConstraints.EvalSpec
       LPPaver2.RealConstraints.FormSpec
+      LPPaver2.RealConstraints.StoresSpec
       LPPaver2.SimplexPruneSpec
       Paths_LPPaver2
   autogen-modules:

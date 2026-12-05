@@ -15,6 +15,7 @@ import Requests.EvalInfo (EvalInfoResponse, GetEvalInfoRequest)
 import Requests.ExampleProblems (ExampleProblemsResponse, GetExampleProblemsRequest)
 import Requests.FormulaNodes (KeepGettingFormulaNodesRequest, NewFormulaNodesResponse)
 import Requests.RunSolver (RunSolverRequest, SolverRunStatusUpdate)
+import Requests.ValidateProblem (ProblemValidatedResponse, ValidateProblemRequest)
 import Prelude
 
 data Request
@@ -22,6 +23,7 @@ data Request
   | RequestKeepGettingFormulaNodes KeepGettingFormulaNodesRequest
   | RequestRunSolver RunSolverRequest
   | RequestGetEvalInfo GetEvalInfoRequest
+  | RequestValidateProblem ValidateProblemRequest
   deriving (Generic, Show)
 
 data Response
@@ -29,6 +31,7 @@ data Response
   | ResponseNewFormulaNodes NewFormulaNodesResponse
   | ResponseSolverRunStatusUpdate SolverRunStatusUpdate
   | ResponseEvalInfo EvalInfoResponse
+  | ResponseProblemValidated ProblemValidatedResponse
   deriving (Generic)
 
 instance IsRequestResponse Request where
@@ -43,6 +46,8 @@ instance IsRequestResponse Request where
         handleRequest (delegatedRequestInfo req ResponseSolverRunStatusUpdate info)
       RequestGetEvalInfo req ->
         handleRequest (delegatedRequestInfo req ResponseEvalInfo info)
+      RequestValidateProblem req ->
+        handleRequest (delegatedRequestInfo req ResponseProblemValidated info)
 
 instance A.FromJSON Request where
   parseJSON = A.genericParseJSON aesonOptions

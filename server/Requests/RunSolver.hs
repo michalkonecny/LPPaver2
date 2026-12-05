@@ -21,18 +21,21 @@ import Control.Monad.Logger (runStdoutLoggingT)
 import Data.Aeson qualified as A
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.Map qualified as Map
+import Data.List qualified as List
 import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
 import GHC.Records
-import LPPaver2.BranchAndPrune (LPPBPParams (..), LPPPruningMethod (..), LPPStep, getStepBoxes, lppBranchAndPrune)
-import LPPaver2.ExampleProblems (LPPProblemWithParamSpec (..), exampleProblems, substituteParams)
+import LPPaver2.BranchAndPrune (LPPBPParams (..), LPPProblem, LPPPruningMethod (..), LPPStep, getStepBoxes, lppBranchAndPrune)
+import LPPaver2.ExampleProblems (substituteParams)
 import LPPaver2.Export ()
-import LPPaver2.RealConstraints (EvalArithmetic (..), EvaluatedForm)
+import LPPaver2.RealConstraints (Box (..), Box_ (..), BoxHash (..), EvalArithmetic (..), EvaluatedForm, formFromStores, formVariables)
 import LPPaver2.RealConstraints.Boxes (BoxStore, boxAreaD, boxesAreaD)
 import MixedTypesNumPrelude (convert, convertExactly)
 import RequestHandler (HandlerContinuation (..), IsRequestResponse (..), ModifyState, RequestHandlerInfo (..), aesonOptions)
-import ServerState (LPPStepNoEvalInfo, PavingStats (..), RunID (..), RunTiming (..))
+import ProblemRef (ProblemRef (..))
+import ServerState (LPPStepNoEvalInfo, PavingStats (..), RunID (..), RunTiming (..), ServerState (..))
 import ServerState qualified
 import System.CPUTime (getCPUTime)
 import System.IO.Unsafe (unsafePerformIO)
@@ -58,7 +61,10 @@ getEvalArithmetic (AffineArithmetic {precision, maxTerms}) =
 
 data RunSolverRequest = RunSolverRequest
   { runId :: RunID,
-    problemName :: String,
+    -- | The problem, by the hashes of its scope and constraint.
+    -- The server must have the box and the formula's nodes, from the example problems or from a ValidateProblemRequest.
+    problem :: ProblemRef,
+    -- | The values of the problem's parameters, which are added to its scope.
     paramValues :: Map.Map String Double,
     arithmetic :: Arithmetic,
     useLinearPrune :: Bool,
@@ -73,7 +79,8 @@ data RunSolverRequest = RunSolverRequest
   }
   deriving (Generic, Show)
 
-data SolverRunStatus = SolverRunning | SolverFinished
+-- | SolverFailed means that the solver did not start, with the reason in the update's failure field.
+data SolverRunStatus = SolverRunning | SolverFinished | SolverFailed
   deriving (Generic, Show)
 
 data SolverRunStatusUpdate = SolverRunStatusUpdate
@@ -86,13 +93,48 @@ data SolverRunStatusUpdate = SolverRunStatusUpdate
     newBoxes :: BoxStore,
     -- | How much of the problem's box has been decided so far.
     -- Sent only when steps are not sent, since otherwise clients compute it from the steps.
-    stats :: Maybe PavingStats
+    stats :: Maybe PavingStats,
+    -- | Why the solver did not start, when the status is SolverFailed.
+    failure :: Maybe String
   }
   deriving (Generic)
 
 instance IsRequestResponse RunSolverRequest where
   type ResponseType RunSolverRequest = SolverRunStatusUpdate
-  handleRequest RequestHandlerInfo {request, modifyState, respond, addStateChangeHandler, isConnectionClosed} = do
+  handleRequest info@RequestHandlerInfo {request, stateOnRequest, respond} =
+    case resolveProblem request stateOnRequest of
+      Left reason -> do
+        putStrLn $ "Solver run " ++ show request.runId ++ " failed: " ++ reason
+        respond $
+          SolverRunStatusUpdate
+            { runId = request.runId,
+              status = SolverFailed,
+              timing = RunTiming {wallSeconds = 0, cpuSeconds = 0},
+              newSteps = [],
+              newBoxes = Map.empty,
+              stats = Nothing,
+              failure = Just reason
+            }
+      Right problem -> runSolver info problem
+
+-- | The problem of a run request, with its parameter values added to its scope,
+-- or why it cannot be run.
+resolveProblem :: RunSolverRequest -> ServerState -> Either String LPPProblem
+resolveProblem request state = do
+  scope <- case Map.lookup request.problem.scope state.boxes of
+    Just box -> Right box
+    Nothing -> Left (missing ("box " ++ show request.problem.scope.unBoxHash))
+  constraint <- either (Left . missing) Right $ formFromStores state.exprs state.forms request.problem.constraint
+  let problem = substituteParams (BP.Problem {scope, constraint}) (Map.map convert request.paramValues)
+      withoutValue = Set.toList (formVariables constraint `Set.difference` Map.keysSet problem.scope.box_.varDomains)
+  case withoutValue of
+    [] -> Right problem
+    _ -> Left ("no value for " ++ List.intercalate ", " withoutValue)
+  where
+    missing what = "the server does not have the problem's " ++ what ++ "; it may have been restarted since the problem was validated"
+
+runSolver :: RequestHandlerInfo RunSolverRequest -> LPPProblem -> IO ()
+runSolver RequestHandlerInfo {request, modifyState, respond, addStateChangeHandler, isConnectionClosed} problem = do
     stateAtStart <- modifyState $ \state -> let newState = ServerState.startRun runId state in (newState, newState)
     -- Without steps, the solver only adds up the volumes it decides.
     maybeVolumesRef <- case request.sendSteps of
@@ -104,7 +146,7 @@ instance IsRequestResponse RunSolverRequest where
     -- report solver has started
     timingAtStart <- getTimingSoFar
     statsAtStart <- readStats
-    respond $ SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingAtStart, newSteps = [], newBoxes = Map.empty, stats = statsAtStart}
+    respond $ SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingAtStart, newSteps = [], newBoxes = Map.empty, stats = statsAtStart, failure = Nothing}
     -- the publisher thread will report progress, coalescing steps reported in quick succession
     addStateChangeHandler stateAtStart (progressHandler getTimingSoFar)
 
@@ -137,7 +179,7 @@ instance IsRequestResponse RunSolverRequest where
         putStrLn $ "Solver run " ++ show runId ++ " aborted: " ++ reason
     where
       runId = request.runId
-      params = (mkParams request) {shouldAbort = abortWhen isConnectionClosed "client disconnected"}
+      params = (mkParams request problem) {shouldAbort = abortWhen isConnectionClosed "client disconnected"}
       rootVolume = boxAreaD params.problem.scope
       publishStats readStats lastStats = do
         threadDelay statsPublishIntervalMicroseconds
@@ -153,11 +195,11 @@ instance IsRequestResponse RunSolverRequest where
         timingSoFar <- getTimingSoFar
         when (not (null newSteps) || statsChanged) $
           respond $
-            SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingSoFar, newSteps, newBoxes, stats}
+            SolverRunStatusUpdate {runId, status = SolverRunning, timing = timingSoFar, newSteps, newBoxes, stats, failure = Nothing}
         case ServerState.isRunFinished runId newState of
           True -> do
             let finalTiming = fromMaybe timingSoFar (ServerState.getRunFinalTiming runId newState)
-            respond $ SolverRunStatusUpdate {runId, status = SolverFinished, timing = finalTiming, newSteps = [], newBoxes = Map.empty, stats}
+            respond $ SolverRunStatusUpdate {runId, status = SolverFinished, timing = finalTiming, newSteps = [], newBoxes = Map.empty, stats, failure = Nothing}
             pure RemoveHandler
           False -> pure KeepHandler
 
@@ -266,22 +308,16 @@ abortWhen condition reason paving =
       True -> Just reason
       False -> Nothing
 
-mkParams :: RunSolverRequest -> LPPBPParams
-mkParams request =
+mkParams :: RunSolverRequest -> LPPProblem -> LPPBPParams
+mkParams request problem =
   LPPBPParams
-    { problem = problemWithSubstitutedParams,
+    { problem,
       maxThreads = request.numberOfThreads,
       giveUpAccuracy = convert request.giveUpAccuracy,
       shouldAbort = const Nothing,
       shouldLog = False
     }
-  where
-    problemWithSubstitutedParams = case Map.lookup request.problemName exampleProblems of
-      Just (LPPProblemWithParamSpec {problem}) ->
-        let paramValues = Map.map convert request.paramValues
-            substitutedProblem = substituteParams problem paramValues
-         in substitutedProblem
-      Nothing -> error $ "Problem not found: " ++ request.problemName
+
 
 instance A.FromJSON RunSolverRequest where
   parseJSON = A.genericParseJSON aesonOptions
