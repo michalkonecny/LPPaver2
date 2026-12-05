@@ -1,40 +1,47 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, readonly, ref, watch, type DeepReadonly, type Ref } from 'vue';
 import _ from 'lodash';
-import { getProverWS } from './proverWS';
 import type { Box, BoxHash } from '@/boxes/boxes';
 import type { EvalInfo } from '@/formulas/evalInfo';
 import { exprHashToExpr, type Expr, type ExprF, type ExprHash } from '@/formulas/exprs';
 import { formHashToForm, type Form, type FormF, type FormHash } from '@/formulas/forms';
 import { problemToProblemHash, type Problem, type ProblemHash } from '@/problems/problems';
+import { isUnderway, pavingStatsFromSteps, rootScopeOfSteps, type RunSettings } from '@/runs/runs';
+import type { Step } from '@/steps/steps';
 import {
   type ProblemWithParamSpec,
-  type Arithmetic,
   type RunStatus,
   type RunTiming,
   type PavingStats,
   type ProverResponse,
   type ProverRequest,
-  type RunSolverRequest,
   type ProblemTexts,
   type ProblemValidatedResponse,
   sendProverRequest,
 } from './proverMessage';
-import type { Step } from '@/steps/steps';
+import { getProverWS } from './proverWS';
 
 export type RunInfo = {
   runId: string;
+  /** the run's number, shown as #1, #2, ..., counted from 1 in each page session */
+  seq: number;
+  /** when the run was started, in milliseconds since the epoch */
+  startedAt: number;
   /** a label for the problem; the prover identifies it by its hashes */
   problemName: string;
   problem: Problem;
   paramValues: Record<string, number>;
+  settings: RunSettings;
   status: RunStatus;
   /** how long the run has taken so far, or in total once finished; null until the prover reports it */
   timing: RunTiming | null;
-  /** whether the prover sends the steps of this run */
-  sendSteps: boolean;
   steps: Step[];
-  /** how much of the problem's box has been decided, sent by the prover only when it does not send steps */
+  /**
+   * How much of the problem's box has been decided.
+   * For a run without steps, the prover sends it as the run progresses.
+   * For a run with steps, it is computed from the steps when the run finishes;
+   * while the run is underway, the steps store computes it.
+   */
   stats: PavingStats | null;
   /** evaluation info of progress steps by their problem, only for the steps for which it has been requested */
   evalInfos: Record<ProblemHash, EvalInfo>;
@@ -51,6 +58,12 @@ export const useProverStore = defineStore('prover', () => {
   const forms: Ref<Record<FormHash, FormF<ExprHash, FormHash>>> = ref({});
   const runs: Ref<Record<string, RunInfo>> = ref({});
   const currentRunId: Ref<string | null> = ref(null);
+  let lastRunSeq = 0;
+
+  /** whether a run has been started and has not ended yet; only one run can be underway at a time */
+  const isRunUnderway = computed(() =>
+    Object.values(runs.value).some((run) => isUnderway(run.status)),
+  );
 
   const exampleProblems = computed(() => Object.fromEntries(exampleProblemsList.value));
 
@@ -63,6 +76,7 @@ export const useProverStore = defineStore('prover', () => {
     forms,
     runs,
     currentRunId,
+    isRunUnderway,
     getBox,
     getExpr,
     getForm,
@@ -97,49 +111,44 @@ export const useProverStore = defineStore('prover', () => {
     currentRunId.value = null;
   }
 
+  /** start a run and make it the current run, unless a run is underway */
   async function startRun(
     problemName: string,
     problem: Problem,
     paramValues: Record<string, number>,
-    arithmetic: Arithmetic,
-    pruning: Pick<RunSolverRequest, 'useLinearPrune' | 'useSimplexAA' | 'useSimplexAD'>,
-    giveUpAccuracy: number,
-    numberOfThreads: number = 1,
-    sendSteps: boolean = true,
+    settings: RunSettings,
   ) {
-    const ws = await getProverWS();
+    if (isRunUnderway.value) return;
     const runId = generateRunId();
+    // record the run before waiting for the connection, so that no second run can start meanwhile
+    runs.value[runId] = reactive({
+      runId,
+      seq: ++lastRunSeq,
+      startedAt: Date.now(),
+      problemName,
+      problem,
+      paramValues,
+      settings: { ...settings },
+      status: 'RequestSent',
+      timing: null,
+      steps: [],
+      stats: null,
+      evalInfos: {},
+      failure: null,
+    });
+    currentRunId.value = runId;
+
+    const ws = await getProverWS();
     const message: ProverRequest = {
       tag: 'RequestRunSolver',
       contents: {
         runId,
         problem: { scope: problem.scope, constraint: problem.constraint },
         paramValues,
-        arithmetic,
-        ...pruning,
-        giveUpAccuracy,
-        numberOfThreads,
-        sendSteps,
+        ...settings,
       },
     };
-
     sendProverRequest(ws, message);
-
-    runs.value[runId] = reactive({
-      runId,
-      problemName,
-      problem,
-      paramValues,
-      status: 'RequestSent',
-      timing: null,
-      sendSteps,
-      steps: [], // TODO: try this out
-      stats: null,
-      evalInfos: {},
-      failure: null,
-    });
-
-    currentRunId.value = runId;
   }
 
   // validations that have been sent and not answered yet, by their id
@@ -243,19 +252,25 @@ export const useProverStore = defineStore('prover', () => {
         }
         case 'ResponseSolverRunStatusUpdate': {
           const { runId, status, timing, newSteps, newBoxes, stats, failure } = message.contents;
-          if (runs.value[runId]) {
-            runs.value[runId].status = status;
-            runs.value[runId].timing = timing;
-            runs.value[runId].failure = failure;
+          const run = runs.value[runId];
+          if (run) {
+            run.status = status;
+            run.timing = timing;
+            run.failure = failure;
             if (stats) {
-              runs.value[runId].stats = stats;
+              run.stats = stats;
             }
             // absorb new steps and boxes
             if (!_.isEmpty(newSteps)) {
-              runs.value[runId].steps = [...runs.value[runId].steps, ...newSteps];
+              run.steps = [...run.steps, ...newSteps];
             }
             if (!_.isEmpty(newBoxes)) {
               boxes.value = { ...boxes.value, ...newBoxes };
+            }
+            // keep the stats of a finished run with steps, so that they can be shown without recomputing them
+            if (status === 'SolverFinished' && run.settings.sendSteps) {
+              const rootScope = rootScopeOfSteps(run.steps);
+              if (rootScope) run.stats = pavingStatsFromSteps(getBox(rootScope), run.steps, getBox);
             }
           } else {
             console.warn(`Received run status for unknown runId ${runId}`);

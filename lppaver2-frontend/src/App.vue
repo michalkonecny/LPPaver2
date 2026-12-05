@@ -11,6 +11,7 @@
   import FormExprPlot from './formulaExpPlot/FormExprPlot.vue';
   import Params from './Params.vue';
   import ProblemEditor from './problems/ProblemEditor.vue';
+  import RunList from './runs/RunList.vue';
 
   const stepStore = useStepsStore();
   const proverStore = useProverStore();
@@ -175,6 +176,7 @@
       </GridItem>
     </GridLayout>
   </div>
-  <!-- outside the grid, whose CSS transforms would confine the modal to a grid cell -->
+  <!-- outside the grid, whose CSS transforms would confine the modals to a grid cell -->
   <ProblemEditor />
+  <RunList />
 </template>

@@ -8,7 +8,7 @@ Plan for issue [#6](https://github.com/michalkonecny/LPPaver2/issues/6): listing
 
 Removing runs and showing their memory use were split off into [#13](https://github.com/michalkonecny/LPPaver2/issues/13), planned in [run-memory.md](run-memory.md). Aborting a run is a separate issue, [#14](https://github.com/michalkonecny/LPPaver2/issues/14).
 
-*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Not yet implemented.*
+*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05.*
 
 ## Findings from the Current Code
 
@@ -36,6 +36,8 @@ All in the frontend.
 - `startedAt`: the clock time when the run was started.
 
 The store also gets `isRunUnderway`, true while any run's status is `RequestSent` or `SolverRunning`, and `showRun(runId)`.
+
+*As implemented:* the settings are the type `RunSettings` in [runs.ts](../lppaver2-frontend/src/runs/runs.ts), which also holds the summaries and the other pure helpers, and `startRun` takes them as one argument. `showRun` is in [stepsStore.ts](../lppaver2-frontend/src/steps/stepsStore.ts), because it resets the steps view. A run with steps keeps its percentages in `stats` when it finishes (`pavingStatsFromSteps`), so that the list can show them without recomputing; before, only the shown run's percentages were known, computed from its steps. A run without steps, or one that failed to start, shows its problem also when it is started, not only when it is shown again; before, the view was empty. The status line shows a step count and percentages only for a run, no longer for the preview of a problem that has not been run.
 
 ### Run List
 
@@ -73,7 +75,7 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 
 ## Phases
 
-1. **Recording runs and the run list**: `settings`, `seq` and `startedAt`, the modal with *Show*, the status line, and the rules for switching during a run.
+1. **Recording runs and the run list**: `settings`, `seq` and `startedAt`, the modal with *Show*, the status line, and the rules for switching during a run. *Implemented on 2026-12-05.*
 1. **Confirmation on leaving.** Small and independent; it could also go first.
 1. **Notes**: [CHANGELOG.md](../CHANGELOG.md); the decision entry [D5](decisions.md#d5) is done.
 

@@ -138,6 +138,7 @@ stack build --test --no-run-tests && stack exec -- $(stack path --dist-dir)/buil
 - **The server keeps everything in memory.** After it restarts, the frontend's current problem refers to hashes the server no longer has, and *Run* reports "Run failed: the server does not have the problem's ..."; validate the problem again in the editor.
 - **`--ghci-options` apply to every module.** Passing `-XNoRebindableSyntax` (or `-XImplicitPrelude`) to `stack ghci LPPaver2:lib` breaks loading the library itself (errors in `Eval.hs`). For code written in ordinary Haskell, use the `runghc` script above instead.
 - **A stale test binary.** Running the test binary directly after a build that failed runs the old binary, so a `-m` pattern for a new spec matches `0 examples`. Use `&&` after the build, as above.
+- **The step tree is made of tables.** A selector such as `tbody tr` also matches the step tree's rows; scope selectors for a modal's table with `.modal`, eg `.modal tbody tr`. The run list's rows carry `data-run-seq`, eg `click [data-run-seq="1"] button` shows run #1.
 - **Confirm dialogs.** Loading an example over edited texts asks for confirmation; the driver accepts every dialog and prints `dialog accepted: ...`.
 
 ## Troubleshooting
