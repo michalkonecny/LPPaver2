@@ -1,0 +1,9 @@
+{
+  "name": "run-lppaver2-driver",
+  "private": true,
+  "type": "module",
+  "description": "Dependencies of the browser driver of the run-lppaver2 skill",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

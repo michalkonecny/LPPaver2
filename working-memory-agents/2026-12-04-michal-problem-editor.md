@@ -39,6 +39,10 @@ At Michal's request, after committing phase 2 (`d26fb75`), which also added [e2e
 - [src/problems/](../lppaver2-frontend/src/problems/): `ProblemEditor.vue`, `ProblemTextField.vue`, `problemEditorStore.ts`, and `problemTexts.ts` with its tests. `validateProblem` and `exampleTexts` in [proverStore.ts](../lppaver2-frontend/src/proverLink/proverStore.ts); the run bar in [Params.vue](../lppaver2-frontend/src/Params.vue); the modal mounted in [App.vue](../lppaver2-frontend/src/App.vue).
 - Found by trying it in the browser and fixed: the parameter input in the run bar was too narrow for its value, now `7em`; syntax errors listed `'-'` and the Unicode minus `'−'` separately, now the minus has one label in [Parse.hs](../src/LPPaver2/ProblemText/Parse.hs).
 
+### Run Skill (2026-12-05)
+
+At Michal's request (`/run-skill-generator`): [.claude/skills/run-lppaver2/](../.claude/skills/run-lppaver2/), with `SKILL.md`, the browser driver `driver.mjs` and its `package.json`. Every command in `SKILL.md` was run as written, except starting the server and `fuser -k 9160/tcp`: Michal had a server of his own running on 9160 in a VS Code terminal, which was left alone and used instead. Found while doing so: role-and-name selectors do not match the frontend's buttons, because Chrome counts the Bootstrap icon glyph in their accessible names (see the skill's Gotchas).
+
 ## Verification
 
 - Plan: none needed, only notes changed.

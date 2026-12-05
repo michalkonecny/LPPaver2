@@ -63,6 +63,7 @@ Solver and server (Haskell, Stack):
 - `stack build` builds the library, the server and the tests.
 - `stack test` runs the Hspec test suite in [test/](test/).
 - `stack exec lppaver2-server` starts the server, which listens for websocket connections on `ws://127.0.0.1:9160`.
+- To try the frontend in a browser, an agent can drive it headless with the line-command driver of the Claude Code skill [run-lppaver2](.claude/skills/run-lppaver2/SKILL.md), which also lists how to start and stop everything.
 - `node e2e/problemEditor.mjs`, with the server running, checks the server's problem-editor requests end to end ([e2e/](e2e/); needs Node 22 or later). The server has no test suite of its own.
 
 Frontend (Vue 3, in [lppaver2-frontend/](lppaver2-frontend/)):

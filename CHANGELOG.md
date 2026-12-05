@@ -5,7 +5,7 @@ Notable changes to LPPaver2, newest first. Until LPPaver2 has releases, changes 
 ## Contents
 
 - [2026-12](#2026-12)
-  - [2026-12-05](#2026-12-05): problem editor in the frontend
+  - [2026-12-05](#2026-12-05): problem editor in the frontend; a skill and browser driver for running LPPaver2
   - [2026-12-04](#2026-12-04): problem editor plan; reading and printing problems as text; validating problems on the server and running them by their hashes
 - [2026-11](#2026-11)
   - [2026-11-28](#2026-11-28): notes workflow; changelog organised by date; "Show steps" switch, much faster runs without steps
@@ -28,6 +28,7 @@ To add an entry: put it under today's `### YYYY-MM-DD` heading, creating the hea
 ### 2026-12-05
 
 - **frontend** Replace the example-problem dropdown with a problem editor: the *Problem…* button in the run bar opens a modal with a box text and a formula text, which can be filled from an example. *Validate* (or Ctrl+Enter) sends the texts to the prover, then marks each text green or red and lists its errors and warnings; clicking one selects it in the text. A valid problem is shown as the prover read it, and *Use problem* makes it the problem that runs are started with. Syntax errors no longer list the Unicode minus separately. [#8](https://github.com/michalkonecny/LPPaver2/issues/8) (Michal)
+- **tests** Add the Claude Code skill [run-lppaver2](.claude/skills/run-lppaver2/SKILL.md): how to build, start, drive and stop the server and the frontend, with a line-command driver that controls the frontend in headless Chrome through playwright-core. (Michal)
 
 ### 2026-12-04
 
