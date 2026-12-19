@@ -1,5 +1,7 @@
 import type { BoxHash } from '@/boxes/boxes';
 import type { FormHash } from '@/formulas/forms';
+import type { ParamSpec } from '@/proverLink/proverMessage';
+import type { EditorTexts } from './problemTexts';
 
 export type Problem = {
   scope: BoxHash;
@@ -7,6 +9,14 @@ export type Problem = {
 };
 
 export type ProblemHash = string;
+
+/** a problem as chosen in the problem editor, with its name, parameters and texts */
+export type ChosenProblem = {
+  name: string;
+  problem: Problem;
+  paramSpecs: ParamSpec[];
+  texts: EditorTexts;
+};
 
 export function problemToProblemHash(problem: {
   scope: BoxHash;

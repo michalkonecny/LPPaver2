@@ -8,7 +8,7 @@ Plan for issue [#6](https://github.com/michalkonecny/LPPaver2/issues/6): listing
 
 Removing runs and showing their memory use were split off into [#13](https://github.com/michalkonecny/LPPaver2/issues/13), planned in [run-memory.md](run-memory.md). Aborting a run is a separate issue, [#14](https://github.com/michalkonecny/LPPaver2/issues/14).
 
-*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05. Phase 2 is implemented and committed. Merged into `main` on 2026-12-05.*
+*Status: planned 2026-12-05 by an agent from the code. Michal narrowed the scope, decided R3 and agreed to the recommendations for R1, R2, R4, R8 and R9 on 2026-12-05. The design decisions are recorded in [D5](decisions.md#d5). Phase 1 is implemented and committed; Michal tried it in the browser on 2026-12-05. Phase 2 is implemented and committed. Merged into `main` on 2026-12-05. On 2026-12-19 Michal reopened #6 so that showing a run also sets the run bar ([D6](decisions.md#d6), replacing R4); this is phase 4, implemented and committed on the branch `run-manager-restore`.*
 
 ## Findings from the Current Code
 
@@ -54,7 +54,7 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 - `showRun` resets the steps view and sets `currentRunId`. For a run with steps, the step tree and the paving show its steps. For a run without steps, the view shows the problem, as `previewProblem` does, and the status line shows the run's stats.
 - `showRun` does nothing while a run is underway, so that no other caller can switch during a run either.
 - The status line describes the shown run and starts with its number, such as "#3". When the shown run's problem is not the run bar's problem, the status line also gives the problem's name.
-- Showing a run does not change the run bar's problem, parameters or settings ([R4](#decisions)). The settings that produced the shown run are in the list.
+- Showing a run does not change the run bar's problem, parameters or settings ([R4](#decisions)). The settings that produced the shown run are in the list. *Replaced by [D6](decisions.md#d6); see [Showing a Run Sets the Run Bar](#showing-a-run-sets-the-run-bar).*
 - A new run becomes the shown run, as now.
 - During a run, *Use problem* in the problem editor is disabled, with the tooltip "Wait for the run to finish". The editor can still be opened, edited and validated ([R9](#decisions)).
 
@@ -65,9 +65,20 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 
 *As implemented:* `hasSomethingToLose` and `confirmLeaving` in [leaving.ts](../lppaver2-frontend/src/runs/leaving.ts). There is something to lose when the session has a run, or when the problem editor's `hasUnsavedEdits` is true, that is when its texts differ from the example or problem last loaded or used and are not empty. Choosing an example and using it, without a run, does not ask.
 
+### Showing a Run Sets the Run Bar
+
+Added on 2026-12-19 ([D6](decisions.md#d6)):
+
+- *Show* sets the run bar to the shown run's problem, parameter values, arithmetic, pruning switches, max box size, threads and *Show steps*. The view stays on the shown run.
+- The problem editor's name and texts change to the run's problem, unless the editor holds edits that have not been used; those are kept, so nothing is lost and nothing is asked.
+- Since the run bar's problem is then always the shown run's, the status line no longer names the problem.
+- The shown run's row keeps the "shown" badge while the run bar is as the run was started. Once the problem, a parameter value or a setting has changed, the row has a *Show* button instead (tooltip "Set the run bar back to this run"), at Michal's request. Unused edits in the problem editor do not count, since *Show* keeps them anyway, and neither do settings the run did not use, such as the number of terms under interval arithmetic.
+
+*As implemented:* each run also records its problem's parameter definitions and editor texts (`paramSpecs` and `texts` in `RunInfo`). The run bar's parameter values and settings moved from [Params.vue](../lppaver2-frontend/src/Params.vue) into a store, [runBarStore.ts](../lppaver2-frontend/src/runs/runBarStore.ts), with `restore`. *Use problem* now resets the parameters and shows the problem's preview itself, in `useProblem`, instead of through a watcher on `currentProblem`, so that restoring a run's problem with `restoreProblem` leaves the view alone. `show` in [runListStore.ts](../lppaver2-frontend/src/runs/runListStore.ts) does all of this, and `runBarMatchesShownRun` there, using `sameSetup` in [runs.ts](../lppaver2-frontend/src/runs/runs.ts), decides between the badge and the button. The precision and the maximum number of terms, which the run bar does not show, are restored too; restoring interval arithmetic keeps the last number of terms.
+
 ## Tests
 
-- **Frontend unit tests**: the settings summary, the ordering of the list, `isRunUnderway`, `showRun` refusing to switch during a run, and the condition for the leaving confirmation.
+- **Frontend unit tests**: the settings summary, the ordering of the list, `isRunUnderway`, `showRun` refusing to switch during a run, and the condition for the leaving confirmation. For D6, store tests with a real Pinia in [showRun.spec.ts](../lppaver2-frontend/src/runs/__tests__/showRun.spec.ts): restoring the run bar, keeping unused editor edits, *Use problem* resetting the parameters and the view, and nothing changing during a run.
 - **In the browser**, with the [run-lppaver2](../.claude/skills/run-lppaver2/SKILL.md) driver:
   - make two runs with different settings and switch between them; the step tree, the paving, the status line and a focused step's evaluation info should follow;
   - show a run without steps;
@@ -80,6 +91,7 @@ The store also gets `isRunUnderway`, true while any run's status is `RequestSent
 1. **Recording runs and the run list**: `settings`, `seq` and `startedAt`, the modal with *Show*, the status line, and the rules for switching during a run. *Implemented on 2026-12-05.*
 1. **Confirmation on leaving.** Small and independent; it could also go first. *Implemented on 2026-12-05.*
 1. **Notes**: [CHANGELOG.md](../CHANGELOG.md), kept up to date with each phase; the decision entry [D5](decisions.md#d5) is done. When the branch is merged, #6 moves to *Recently finished* in the [project plan](project-plan.md).
+1. **Showing a run sets the run bar** ([D6](decisions.md#d6)), after #6 was reopened. *Implemented on 2026-12-19.*
 
 ## Decisions
 
@@ -89,13 +101,12 @@ Decided by Michal on 2026-12-05 and recorded in [D5](decisions.md#d5):
 - **R1** *Lifetime of runs.* Runs stay per connection: the list covers the current page session and a reload clears it, with the confirmation on leaving as a guard. (Alternative: a server-wide state that survives reloads and serves several tabs. That is a larger change, and it reverses the deliberate behaviour of aborting runs when the client disconnects.)
 - **R2** *Where the list lives.* A modal opened from the status line, like the problem editor, because the grid's seven rows are already full. (Alternatives: a new grid panel, always visible; or a dropdown of runs in the status line.)
 - **R3** *Switching during a run.* It is impossible to switch to another run while a run is underway. Hence only one run can be underway at a time (finding 4).
-- **R4** *What showing a run does.* It changes only what is shown, not the run bar's problem, parameters or settings. (Alternative: also load them into the run bar; a *Use these settings* action could come later.)
+- **R4** *What showing a run does.* It changes only what is shown, not the run bar's problem, parameters or settings. (Alternative: also load them into the run bar; a *Use these settings* action could come later.) *Replaced on 2026-12-19 by [D6](decisions.md#d6): showing a run also sets the run bar.*
 - **R8** *When to ask before leaving.* Only when there is something to lose: at least one run, or edits in the problem editor that have not been used. (Alternative: always ask, which would also prompt on a fresh page and on Vite's dev-server reloads.)
 - **R9** *Choosing a problem during a run.* *Use problem* in the editor is disabled while a run is underway. (Alternative: allow it, keeping the running run in view until it finishes.)
 
 ## Later
 
 - Once a run can be aborted ([#14](https://github.com/michalkonecny/LPPaver2/issues/14)), the tooltip of the disabled *Show* and *Use problem* buttons can say so: "Wait for the run to finish, or stop it".
-- *Use these settings*, to rerun a run with its problem and settings (R4).
 - Comparing two runs side by side.
 - Keeping runs across reloads, or saving them to files, which could also serve the benchmark reports of [#4](https://github.com/michalkonecny/LPPaver2/issues/4).

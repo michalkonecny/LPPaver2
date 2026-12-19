@@ -1,13 +1,12 @@
 <script lang="ts" setup>
-  import { computed, ref, watch, type DeepReadonly } from 'vue';
+  import { computed } from 'vue';
   import { storeToRefs } from 'pinia';
   import { useStepsStore } from './steps/stepsStore';
   import { useProverStore } from './proverLink/proverStore.ts';
-  import type { Arithmetic, ParamSpec } from './proverLink/proverMessage.ts';
-  import { sameProblem } from './problems/problems';
   import { useProblemEditorStore } from './problems/problemEditorStore';
+  import { useRunBarStore } from './runs/runBarStore';
   import { useRunListStore } from './runs/runListStore';
-  import { formatSeconds, paramValuesSummary, type RunSettings } from './runs/runs';
+  import { formatSeconds } from './runs/runs';
   import { getStepColour, getTruthColour } from './styling.ts';
 
   const stepsStore = useStepsStore();
@@ -19,6 +18,19 @@
   const problemEditorStore = useProblemEditorStore();
   // the problem chosen in the problem editor
   const { currentProblem } = storeToRefs(problemEditorStore);
+  // the parameter values and solver settings of the next run
+  const runBarStore = useRunBarStore();
+  const {
+    arithType: selectedArithType,
+    useLinearPrune,
+    useSimplexAA,
+    useSimplexAD,
+    canUseSimplexAA,
+    giveUpAccuracy,
+    numberOfThreads,
+    showSteps,
+    params,
+  } = storeToRefs(runBarStore);
 
   const currentRunInfo = computed(() => {
     if (!currentRunId.value) return null;
@@ -34,14 +46,6 @@
   const shownStats = computed(() =>
     currentRunSendsSteps.value ? stepsStats.value : (currentRunInfo.value?.stats ?? undefined),
   );
-
-  /** the shown run's problem and parameter values, when its problem is not the run bar's problem */
-  const currentRunOtherProblem = computed(() => {
-    const run = currentRunInfo.value;
-    if (!run || sameProblem(run.problem, currentProblem.value?.problem ?? null)) return null;
-    const params = paramValuesSummary(run.paramValues);
-    return params ? `${run.problemName} (${params})` : run.problemName;
-  });
 
   /** the status of a run that has not failed, as one text with its timing so far,
    *  eg "Run finished in 0.02 s (CPU 0.02 s)" */
@@ -60,81 +64,16 @@
   // only one run can be underway at a time
   const canStartRun = computed(() => currentProblem.value !== null && !isRunUnderway.value);
 
-  type ArithType = 'BallArithmetic' | 'AffineArithmetic';
-
-  const selectedArithType = ref<ArithType>('BallArithmetic');
-  const selectedPrecision = ref<number>(100);
-  const selectedMaxTerms = ref<number>(10);
-  const useLinearPrune = ref<boolean>(true);
-  const useSimplexAA = ref<boolean>(false);
-  const useSimplexAD = ref<boolean>(false);
-  // AA linearisations need affine-arithmetic evaluation
-  const canUseSimplexAA = computed(() => selectedArithType.value === 'AffineArithmetic');
-
-  const selectedArithmetic = computed<Arithmetic>(() => {
-    return selectedArithType.value === 'BallArithmetic'
-      ? { tag: 'BallArithmetic', precision: selectedPrecision.value }
-      : {
-          tag: 'AffineArithmetic',
-          precision: selectedPrecision.value,
-          maxTerms: selectedMaxTerms.value,
-        };
-  });
-
-  const giveUpAccuracy = ref<number>(0.01);
-  const numberOfThreads = ref<number>(1);
-  // without steps, the solver runs faster and only the status and stats are shown
-  const showSteps = ref<boolean>(true);
-
-  type ParamValue = {
-    spec: DeepReadonly<ParamSpec>;
-    val: number;
-  };
-
-  const params = ref<ParamValue[]>([]);
-
   function run() {
     if (!currentProblem.value) return;
-
-    // transform params array into a record of paramName -> val
-    const paramsObj: Record<string, number> = {};
-    for (const param of params.value) {
-      paramsObj[param.spec.paramName] = param.val;
-    }
-
-    const settings: RunSettings = {
-      arithmetic: selectedArithmetic.value,
-      useLinearPrune: useLinearPrune.value,
-      useSimplexAA: useSimplexAA.value && canUseSimplexAA.value,
-      useSimplexAD: useSimplexAD.value,
-      giveUpAccuracy: giveUpAccuracy.value,
-      numberOfThreads: numberOfThreads.value,
-      sendSteps: showSteps.value,
-    };
-
+    const settings = runBarStore.settings;
     stepsStore.resetView({
       problem: currentProblem.value.problem,
       settings,
       status: 'RequestSent',
     });
-    proverStore.startRun(
-      currentProblem.value.name,
-      currentProblem.value.problem,
-      paramsObj,
-      settings,
-    );
+    proverStore.startRun(currentProblem.value, runBarStore.paramValues, settings);
   }
-
-  watch(currentProblem, (newProblem) => {
-    if (newProblem) {
-      proverStore.resetRunId();
-      stepsStore.previewProblem(newProblem.problem);
-      params.value = newProblem.paramSpecs.map((spec) => ({
-        spec,
-        val: spec.defaultValue,
-      }));
-    }
-  });
 </script>
 
 <template>
@@ -260,16 +199,7 @@
     class="d-flex align-items-center column-gap-2 border-top mt-1 pt-1 small"
     style="min-height: 1.7rem; min-width: 0"
   >
-    <template v-if="currentRunInfo">
-      <span class="fw-semibold text-nowrap">#{{ currentRunInfo.seq }}</span>
-      <span
-        v-if="currentRunOtherProblem"
-        class="text-nowrap text-truncate"
-        style="max-width: 20em"
-        :title="currentRunOtherProblem"
-        >{{ currentRunOtherProblem }}</span
-      >
-    </template>
+    <span v-if="currentRunInfo" class="fw-semibold text-nowrap">#{{ currentRunInfo.seq }}</span>
     <span v-if="!currentRunStatus" class="text-body-secondary">{{
       currentProblem ? 'Not run yet' : 'Choose a problem with the Problem… button'
     }}</span>

@@ -16,7 +16,7 @@
   } from './runs';
 
   const runListStore = useRunListStore();
-  const { isOpen } = storeToRefs(runListStore);
+  const { isOpen, runBarMatchesShownRun } = storeToRefs(runListStore);
   const proverStore = useProverStore();
   const { runs, currentRunId, isRunUnderway } = storeToRefs(proverStore);
   const stepsStore = useStepsStore();
@@ -60,6 +60,8 @@
       steps: run.settings.sendSteps ? String(shownSteps(run.steps).length) : 'no steps',
       stats: run.status === 'SolverFailed' ? null : runStats(run),
       isShown: run.runId === currentRunId.value,
+      // the shown run can be shown again to set the run bar back to it, once the run bar has changed
+      canShow: run.runId !== currentRunId.value || !runBarMatchesShownRun.value,
     })),
   );
 
@@ -71,7 +73,7 @@
   ];
 
   function show(runId: string) {
-    if (stepsStore.showRun(runId)) runListStore.close();
+    if (runListStore.show(runId)) runListStore.close();
   }
 </script>
 
@@ -154,11 +156,17 @@
                     {{ row.stats ? row.stats[col.key].toFixed(2) : '' }}
                   </td>
                   <td class="text-end">
-                    <span v-if="row.isShown" class="badge text-bg-secondary">shown</span>
+                    <span v-if="!row.canShow" class="badge text-bg-secondary">shown</span>
                     <!-- a span around the disabled button, since a disabled button shows no tooltip -->
                     <span
                       v-else
-                      :title="isRunUnderway ? 'Wait for the run to finish' : undefined"
+                      :title="
+                        isRunUnderway
+                          ? 'Wait for the run to finish'
+                          : row.isShown
+                            ? 'Set the run bar back to this run'
+                            : undefined
+                      "
                       class="d-inline-block"
                     >
                       <button

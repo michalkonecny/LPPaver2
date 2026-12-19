@@ -10,7 +10,8 @@ Conventions for the notes themselves are not recorded here; they are defined, wi
 - [D2](#d2): Linear pruning uses only exactly linear comparisons (2026-11-13, Michal)
 - [D3](#d3): The server runs without the parallel garbage collector (2026-11-14, Michal)
 - [D4](#d4): Design of the problem editor (2026-12-04, Michal)
-- [D5](#d5): Design of the run manager (2026-12-05, Michal)
+- [D5](#d5): Design of the run manager (2026-12-05, Michal); replaced in part by D6
+- [D6](#d6): Showing a run also sets the run bar (2026-12-19, Michal)
 
 ## How to Add a Decision
 
@@ -66,3 +67,13 @@ D1 to D3 were reconstructed by an agent from the changelog on 2026-11-28 and con
 - Why: a small first step that needs no server or protocol change. Not switching during a run keeps the view on the running run and its timing uninfluenced by another run, since CPU time is measured for the whole server process.
 - Alternatives: runs that survive reloads in a server-wide state; the run list as a grid panel or a dropdown; showing a run also loading its settings into the run bar; switching freely during a run.
 - Source: the review of the plan, 2026-12-05, in [working-memory-agents/2026-12-05-michal-run-manager.md](../working-memory-agents/2026-12-05-michal-run-manager.md).
+- Replaced in part by [D6](#d6): showing a run now also sets the run bar (R4).
+
+## D6
+
+**Showing a run also sets the run bar.** 2026-12-19, Michal. Replaces R4 of [D5](#d5).
+
+- Decision: *Show* in the run list sets the run bar to the shown run's problem, parameter values and solver settings, as well as showing the run. The problem editor's texts change to the run's problem too, unless they hold edits that have not been used; those are kept.
+- Why: it is more intuitive when the run bar describes the run on screen, and it lets a shown run be rerun or varied straight away.
+- Alternatives: showing a run changes only what is shown (R4 of D5, as first implemented); replacing the editor's texts always, after a confirmation when they hold unused edits; leaving the editor alone.
+- Source: Michal, 2026-12-19, in [working-memory-agents/2026-12-19-michal-run-manager-restore.md](../working-memory-agents/2026-12-19-michal-run-manager-restore.md).

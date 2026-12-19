@@ -1,4 +1,6 @@
+import _ from 'lodash';
 import { getBoxVolume, type Box, type BoxHash } from '@/boxes/boxes';
+import { sameProblem, type Problem } from '@/problems/problems';
 import type { Arithmetic, PavingStats, RunStatus } from '@/proverLink/proverMessage';
 import { getStepProblem, type Step } from '@/steps/steps';
 
@@ -13,6 +15,24 @@ export type RunSettings = {
   /** whether the prover sends the steps of the run */
   sendSteps: boolean;
 };
+
+/** what a run is started with: the run bar's problem, parameter values and settings */
+export type RunSetup = {
+  problemName: string;
+  problem: Problem;
+  paramValues: Readonly<Record<string, number>>;
+  settings: RunSettings;
+};
+
+/** whether two runs are, or would be, started with the same problem, parameter values and settings */
+export function sameSetup(s1: RunSetup, s2: RunSetup): boolean {
+  return (
+    s1.problemName === s2.problemName
+    && sameProblem(s1.problem, s2.problem)
+    && _.isEqual(s1.paramValues, s2.paramValues)
+    && _.isEqual(s1.settings, s2.settings)
+  );
+}
 
 /** whether a run with this status has been started and has not ended yet */
 export function isUnderway(status: RunStatus): boolean {

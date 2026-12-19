@@ -5,10 +5,17 @@ import type { Box, BoxHash } from '@/boxes/boxes';
 import type { EvalInfo } from '@/formulas/evalInfo';
 import { exprHashToExpr, type Expr, type ExprF, type ExprHash } from '@/formulas/exprs';
 import { formHashToForm, type Form, type FormF, type FormHash } from '@/formulas/forms';
-import { problemToProblemHash, type Problem, type ProblemHash } from '@/problems/problems';
+import {
+  problemToProblemHash,
+  type ChosenProblem,
+  type Problem,
+  type ProblemHash,
+} from '@/problems/problems';
+import type { EditorTexts } from '@/problems/problemTexts';
 import { isUnderway, pavingStatsFromSteps, rootScopeOfSteps, type RunSettings } from '@/runs/runs';
 import type { Step } from '@/steps/steps';
 import {
+  type ParamSpec,
   type ProblemWithParamSpec,
   type RunStatus,
   type RunTiming,
@@ -30,6 +37,9 @@ export type RunInfo = {
   /** a label for the problem; the prover identifies it by its hashes */
   problemName: string;
   problem: Problem;
+  /** the problem's parameters and its texts in the problem editor, to restore the run bar and the editor */
+  paramSpecs: ParamSpec[];
+  texts: EditorTexts;
   paramValues: Record<string, number>;
   settings: RunSettings;
   status: RunStatus;
@@ -113,11 +123,11 @@ export const useProverStore = defineStore('prover', () => {
 
   /** start a run and make it the current run, unless a run is underway */
   async function startRun(
-    problemName: string,
-    problem: Problem,
+    chosenProblem: ChosenProblem,
     paramValues: Record<string, number>,
     settings: RunSettings,
   ) {
+    const problem = chosenProblem.problem;
     if (isRunUnderway.value) return;
     const runId = generateRunId();
     // record the run before waiting for the connection, so that no second run can start meanwhile
@@ -125,9 +135,11 @@ export const useProverStore = defineStore('prover', () => {
       runId,
       seq: ++lastRunSeq,
       startedAt: Date.now(),
-      problemName,
+      problemName: chosenProblem.name,
       problem,
-      paramValues,
+      paramSpecs: chosenProblem.paramSpecs,
+      texts: { ...chosenProblem.texts },
+      paramValues: { ...paramValues },
       settings: { ...settings },
       status: 'RequestSent',
       timing: null,

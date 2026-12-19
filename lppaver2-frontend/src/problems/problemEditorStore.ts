@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref, type Ref } from 'vue';
 import { useProverStore } from '@/proverLink/proverStore';
-import type { ParamSpec } from '@/proverLink/proverMessage';
-import type { Problem } from './problems';
+import { useRunBarStore } from '@/runs/runBarStore';
+import { useStepsStore } from '@/steps/stepsStore';
+import type { ChosenProblem } from './problems';
 import {
   sameTexts,
   validationStatus,
@@ -11,16 +12,10 @@ import {
   type ValidationStatus,
 } from './problemTexts';
 
-/** the problem that runs are started with, as chosen in the problem editor */
-export type CurrentProblem = {
-  name: string;
-  problem: Problem;
-  paramSpecs: ParamSpec[];
-  texts: EditorTexts;
-};
-
 export const useProblemEditorStore = defineStore('problemEditor', () => {
   const proverStore = useProverStore();
+  const stepsStore = useStepsStore();
+  const runBarStore = useRunBarStore();
 
   const isOpen = ref(false);
   const name = ref('custom');
@@ -32,7 +27,8 @@ export const useProblemEditorStore = defineStore('problemEditor', () => {
   const validation: Ref<Validation | null> = ref(null);
   /** the id of the validation waiting for an answer, if any; answers to earlier ones are ignored */
   const pendingValidationId: Ref<string | null> = ref(null);
-  const currentProblem: Ref<CurrentProblem | null> = ref(null);
+  /** the problem that runs are started with: the one last used, or that of the run last shown */
+  const currentProblem: Ref<ChosenProblem | null> = ref(null);
 
   const texts = computed<EditorTexts>(() => ({
     boxText: boxText.value,
@@ -93,18 +89,34 @@ export const useProblemEditorStore = defineStore('problemEditor', () => {
     validation.value = { texts: validatedTexts, response };
   }
 
-  /** make the validated problem the one that runs are started with, and close the editor */
+  /**
+   * Make the validated problem the one that runs are started with, with its default parameter values,
+   * show its preview instead of a run, and close the editor.
+   */
   function useProblem() {
     const result = validation.value?.response.result;
     if (!canUseProblem.value || !result) return;
-    currentProblem.value = {
+    const chosen: ChosenProblem = {
       name: name.value.trim(),
       problem: result.problem,
       paramSpecs: result.paramSpecs,
       texts: { ...texts.value },
     };
+    currentProblem.value = chosen;
     loadedTexts.value = { ...texts.value };
+    runBarStore.resetParams(chosen.paramSpecs);
+    proverStore.resetRunId();
+    stepsStore.previewProblem(chosen.problem);
     close();
+  }
+
+  /**
+   * Make a shown run's problem the one that runs are started with, without changing the view.
+   * The editor's texts change to the problem's, unless they hold edits that have not been used, which are kept.
+   */
+  function restoreProblem(chosen: ChosenProblem) {
+    currentProblem.value = chosen;
+    if (!hasUnsavedEdits.value) loadTexts(chosen.name, chosen.texts);
   }
 
   return {
@@ -124,5 +136,6 @@ export const useProblemEditorStore = defineStore('problemEditor', () => {
     loadExample,
     validate,
     useProblem,
+    restoreProblem,
   };
 });

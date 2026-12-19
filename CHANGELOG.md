@@ -5,6 +5,7 @@ Notable changes to LPPaver2, newest first. Until LPPaver2 has releases, changes 
 ## Contents
 
 - [2026-12](#2026-12)
+  - [2026-12-19](#2026-12-19): showing a run also sets the run bar (D6)
   - [2026-12-05](#2026-12-05): run list and switching between runs; run manager plan (D5); problem editor in the frontend; a skill and browser driver for running LPPaver2; a tidier run bar that fits its content
   - [2026-12-04](#2026-12-04): problem editor plan; reading and printing problems as text; validating problems on the server and running them by their hashes
 - [2026-11](#2026-11)
@@ -24,6 +25,11 @@ Entries before 2026-11-28 were originally in a single "Unreleased" section; thei
 To add an entry: put it under today's `### YYYY-MM-DD` heading, creating the heading (and the `## YYYY-MM` month heading) if needed, and add or update the date's line in the contents above. When merging between forks, combine entries with the same date under one heading.
 
 ## 2026-12
+
+### 2026-12-19
+
+- **frontend** *Show* in the run list now also sets the run bar to the shown run's problem, parameter values and solver settings ([D6](docs/decisions.md#d6), replacing R4 of D5). The problem editor's texts change to the run's problem too, unless they hold edits that have not been used, which are kept. The status line no longer names the shown run's problem, since it is now always the run bar's. The shown run's row also gets a *Show* button once the run bar has changed, to set it back to the run. [#6](https://github.com/michalkonecny/LPPaver2/issues/6) (Michal)
+- **tests** Store tests for showing a run, the first frontend tests that import Pinia. Under Node 25 that failed, because Node's own `localStorage`, which does not work without a storage file, hides jsdom's; [vitest.config.ts](lppaver2-frontend/vitest.config.ts) turns Node's off where Node has it. (Michal)
 
 ### 2026-12-05
 
