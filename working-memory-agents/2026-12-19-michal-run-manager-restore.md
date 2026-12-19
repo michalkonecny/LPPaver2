@@ -40,5 +40,5 @@ Recorded as [D6](../docs/decisions.md#d6); D5 and R4 in [run-manager.md](../docs
 
 ## Open Threads
 
-- Committed on `run-manager-restore`, not pushed or merged.
+- Committed as `4e50bf8` on `run-manager-restore`, and on `main` by accident: the branch was created with `git checkout -b run-manager-restore origin/main`, which made `origin/main` its upstream, and VS Code's *Sync Changes* then pushed the commit to `main` (16:50:11, eleven seconds after the commit). Michal chose to keep it on `main`; #6 was closed by hand and is *Done* on the board, and the plan lists it under *Recently finished*. To avoid this, [AGENTS.md](../AGENTS.md#git) now says to create branches with `--no-track`.
 - Run #2's status line showed "Todo: -0.00%", a rounding artefact in the server's percentages for runs without steps; it predates this change.

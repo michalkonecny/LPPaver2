@@ -81,7 +81,7 @@ Frontend (Vue 3, in [lppaver2-frontend/](lppaver2-frontend/)):
 ## Git
 
 - `origin` is `michalkonecny/LPPaver2`, whose `main` is the shared main branch. `junaid-fork` is `rasheedja/LPPaver2`.
-- Work on a branch, not on `main`.
+- Work on a branch, not on `main`. Create it without tracking `origin/main`, for example `git switch --no-track -c <branch> origin/main`, and push it with `-u` to a branch of its own: VS Code's *Sync Changes* pushes a branch to whatever it tracks, which once put a commit straight onto `main`.
 - Do not commit, push, open pull requests or merge unless asked to.
 - A pull request that completes an issue says `Closes #<n>` in its description, so that merging it closes the issue and moves it to *Done* in the project.
 
